@@ -1,0 +1,115 @@
+package io.github.mars138;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.utils.ScreenUtils;
+
+public class GameScreen implements Screen {
+    private SpriteBatch batch;
+    private BitmapFont font;
+    private Player player;
+    private float gameTime = 0f;
+
+    public GameScreen() {
+        batch = new SpriteBatch();
+        font = new BitmapFont();
+        font.setColor(Color.WHITE);
+        font.getData().setScale(1.2f);
+
+        // Create player at center of screen
+        float playerX = Gdx.graphics.getWidth() / 2f - 16f;
+        float playerY = 100f;
+        player = new Player(playerX, playerY);
+    }
+
+    @Override
+    public void show() {
+        // Called when this screen becomes the current screen
+    }
+
+    @Override
+    public void render(float delta) {
+        gameTime += delta;
+
+        // Update game logic
+        player.update(delta);
+
+        // Clear screen
+        ScreenUtils.clear(0.1f, 0.1f, 0.2f, 1f);
+
+        // Begin rendering
+        batch.begin();
+
+        // Render player
+        player.render(batch);
+
+        // Render UI
+        renderUI();
+
+        batch.end();
+    }
+
+    private void renderUI() {
+        // Player info
+        font.setColor(Color.WHITE);
+        font.draw(batch, "Player Position: (" + (int)player.getPosition().x + ", " + (int)player.getPosition().y + ")", 10, Gdx.graphics.getHeight() - 20);
+        font.draw(batch, "Player State: " + player.getCurrentState(), 10, Gdx.graphics.getHeight() - 40);
+        font.draw(batch, "Health: " + player.getHealth() + "/" + player.getMaxHealth(), 10, Gdx.graphics.getHeight() - 60);
+
+        // Controls info
+        font.setColor(Color.YELLOW);
+        font.draw(batch, "Controls:", 10, Gdx.graphics.getHeight() - 100);
+        font.setColor(Color.WHITE);
+        font.draw(batch, "A/Left Arrow: Move Left", 10, Gdx.graphics.getHeight() - 120);
+        font.draw(batch, "D/Right Arrow: Move Right", 10, Gdx.graphics.getHeight() - 140);
+        font.draw(batch, "W/Up Arrow/Space: Jump", 10, Gdx.graphics.getHeight() - 160);
+
+        // Game time
+        font.setColor(Color.CYAN);
+        font.draw(batch, "Game Time: " + String.format("%.1f", gameTime) + "s", 10, Gdx.graphics.getHeight() - 200);
+
+        // FPS
+        font.setColor(Color.ORANGE);
+        font.draw(batch, "FPS: " + Gdx.graphics.getFramesPerSecond(), 10, 30);
+
+        // Screen info
+        font.draw(batch, "Screen: " + Gdx.graphics.getWidth() + "x" + Gdx.graphics.getHeight(), 10, 50);
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        // Handle screen resize if needed
+    }
+
+    @Override
+    public void pause() {
+        // Called when the game is paused
+    }
+
+    @Override
+    public void resume() {
+        // Called when the game is resumed
+    }
+
+    @Override
+    public void hide() {
+        // Called when this screen is no longer the current screen
+    }
+
+    @Override
+    public void dispose() {
+        batch.dispose();
+        font.dispose();
+        if (player != null) {
+            // The player will dispose its animation manager
+        }
+    }
+
+    public Player getPlayer() {
+        return player;
+    }
+}
