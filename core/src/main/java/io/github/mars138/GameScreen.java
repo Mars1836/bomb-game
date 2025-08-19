@@ -21,7 +21,7 @@ public class GameScreen implements Screen {
         font.getData().setScale(1.2f);
 
         // Create player at center of screen
-        float playerX = Gdx.graphics.getWidth() / 2f - 16f;
+        float playerX = Gdx.graphics.getWidth() / 2f - 32f; // Adjusted for larger size
         float playerY = 100f;
         player = new Player(playerX, playerY);
     }
@@ -60,21 +60,45 @@ public class GameScreen implements Screen {
         font.draw(batch, "Player State: " + player.getCurrentState(), 10, Gdx.graphics.getHeight() - 40);
         font.draw(batch, "Health: " + player.getHealth() + "/" + player.getMaxHealth(), 10, Gdx.graphics.getHeight() - 60);
 
+        // Show bomb info
+        font.setColor(Color.ORANGE);
+        font.draw(batch, "Bombs: Unlimited", 10, Gdx.graphics.getHeight() - 80);
+
+        // Show bomb cooldown
+        if (player.getBombCooldown() > 0) {
+            font.setColor(Color.RED);
+            font.draw(batch, "Bomb Cooldown: " + String.format("%.1f", player.getBombCooldown()) + "s", 10, Gdx.graphics.getHeight() - 100);
+            font.setColor(Color.WHITE);
+        }
+
+        // Show hit/dead status
+        if (player.getCurrentState() == Player.PlayerState.HIT) {
+            font.setColor(Color.RED);
+            font.draw(batch, "HIT! -20 HP", 10, Gdx.graphics.getHeight() - 120);
+            font.setColor(Color.WHITE);
+        } else if (player.getCurrentState() == Player.PlayerState.DEAD) {
+            font.setColor(Color.DARK_GRAY);
+            font.draw(batch, "DEAD! Game Over", 10, Gdx.graphics.getHeight() - 120);
+            font.setColor(Color.WHITE);
+        }
+
         // Controls info
         font.setColor(Color.YELLOW);
-        font.draw(batch, "Controls:", 10, Gdx.graphics.getHeight() - 100);
+        font.draw(batch, "Controls:", 10, Gdx.graphics.getHeight() - 120);
         font.setColor(Color.WHITE);
-        font.draw(batch, "A/Left Arrow: Move Left", 10, Gdx.graphics.getHeight() - 120);
-        font.draw(batch, "D/Right Arrow: Move Right", 10, Gdx.graphics.getHeight() - 140);
-        font.draw(batch, "W/Up Arrow/Space: Jump", 10, Gdx.graphics.getHeight() - 160);
+        font.draw(batch, "A/Left Arrow: Move Left", 10, Gdx.graphics.getHeight() - 140);
+        font.draw(batch, "D/Right Arrow: Move Right", 10, Gdx.graphics.getHeight() - 160);
+        font.draw(batch, "W/Up Arrow: Jump", 10, Gdx.graphics.getHeight() - 180);
+        font.draw(batch, "Spacebar: Place Bomb (2s cooldown)", 10, Gdx.graphics.getHeight() - 200);
 
         // Game time
         font.setColor(Color.CYAN);
-        font.draw(batch, "Game Time: " + String.format("%.1f", gameTime) + "s", 10, Gdx.graphics.getHeight() - 200);
+        font.draw(batch, "Game Time: " + String.format("%.1f", gameTime) + "s", 10, Gdx.graphics.getHeight() - 220);
 
-        // FPS
+        // FPS with target info
         font.setColor(Color.ORANGE);
-        font.draw(batch, "FPS: " + Gdx.graphics.getFramesPerSecond(), 10, 30);
+        font.draw(batch, "FPS: " + Gdx.graphics.getFramesPerSecond() + " / Target: 120", 10, 30);
+        font.draw(batch, "Delta: " + String.format("%.3f", Gdx.graphics.getDeltaTime() * 1000) + "ms", 10, 50);
 
         // Screen info
         font.draw(batch, "Screen: " + Gdx.graphics.getWidth() + "x" + Gdx.graphics.getHeight(), 10, 50);

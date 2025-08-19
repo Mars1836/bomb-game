@@ -16,8 +16,8 @@ public class AnimationManager implements Disposable {
     private Player.PlayerState currentState = Player.PlayerState.IDLE;
     private float stateTime = 0f;
 
-    // Animation frame durations (in seconds)
-    private static final float FRAME_DURATION = 0.1f;
+    // Animation frame durations (in seconds) - Optimized for higher FPS
+    private static final float FRAME_DURATION = 0.05f; // Reduced from 0.1f to 0.05f for smoother animation
 
     public AnimationManager() {
         animations = new HashMap<>();
@@ -28,10 +28,10 @@ public class AnimationManager implements Disposable {
     private void loadAnimations() {
         try {
             // Load idle animation
-            loadAnimation(Player.PlayerState.IDLE, "Pirate Bomb/Sprites/1-Player-Bomb Guy/1-Idle/", 24);
+            loadAnimation(Player.PlayerState.IDLE, "Pirate Bomb/Sprites/1-Player-Bomb Guy/1-Idle/", 26);
 
             // Load run animation
-            loadAnimation(Player.PlayerState.RUN, "Pirate Bomb/Sprites/1-Player-Bomb Guy/2-Run/", 12);
+            loadAnimation(Player.PlayerState.RUN, "Pirate Bomb/Sprites/1-Player-Bomb Guy/2-Run/", 14);
 
             // Load jump anticipation
             loadAnimation(Player.PlayerState.JUMP, "Pirate Bomb/Sprites/1-Player-Bomb Guy/3-Jump Anticipation/", 1);
@@ -39,7 +39,7 @@ public class AnimationManager implements Disposable {
             // Load fall animation
             loadAnimation(Player.PlayerState.FALL, "Pirate Bomb/Sprites/1-Player-Bomb Guy/5-Fall/", 2);
 
-            // Load hit animation
+            // Load hit animation (when player is hit but alive)
             loadAnimation(Player.PlayerState.HIT, "Pirate Bomb/Sprites/1-Player-Bomb Guy/7-Hit/", 8);
 
             // Load dead animation

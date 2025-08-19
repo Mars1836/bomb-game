@@ -19,9 +19,9 @@ public class Lwjgl3Launcher {
         configuration.setTitle("PrivateBoom");
         configuration.setWindowedMode(800, 600);
         configuration.setResizable(true);
-        configuration.setForegroundFPS(60);
-        configuration.setIdleFPS(60);
-        configuration.useVsync(true);
+        configuration.setForegroundFPS(120); // Increased from 60 to 120
+        configuration.setIdleFPS(120); // Increased from 60 to 120
+        configuration.useVsync(false); // Disabled vsync for higher FPS
         configuration.setWindowIcon("libgdx128.png", "libgdx64.png", "libgdx32.png", "libgdx16.png");
         return configuration;
     }
