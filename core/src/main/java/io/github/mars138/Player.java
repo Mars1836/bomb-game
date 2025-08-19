@@ -150,7 +150,7 @@ public class Player {
 		while (iterator.hasNext()) {
 			Bomb bomb = iterator.next();
 			bomb.update(deltaTime);
-			if (bomb.getCurrentState() == Bomb.BombState.EXPLODING && bomb.isPlayerInExplosionRange(position, bounds.width, bounds.height)) {
+			if (bomb.getCurrentState() == Bomb.BombState.EXPLODING && bomb.canDamage(this) && bomb.isInExplosionRange(position, bounds.width, bounds.height)) {
 				if (!damagedBombs.contains(bomb)) { takeDamage(20); damagedBombs.add(bomb); }
 			}
 			if (bomb.isExploded()) { damagedBombs.remove(bomb); iterator.remove(); }
@@ -158,9 +158,19 @@ public class Player {
 	}
 
 	private void placeBomb() {
-		float bombX = position.x + bounds.width / 2 - 40;
-		float bombY = position.y;
-		bombs.add(new Bomb(bombX, bombY));
+		float centerX;
+		float centerY;
+		if (tileMap != null && tileMap.getBox2DWorld() != null) {
+			Vector2 cen = tileMap.getBox2DWorld().getPlayerPosition(); // Box2D center (pixels)
+			centerX = cen.x;
+			centerY = cen.y;
+		} else {
+			centerX = position.x + bounds.width / 2f;
+			centerY = position.y + bounds.height / 2f;
+		}
+		float bombX = centerX - 40f; // Bomb is 80x80 so offset by half
+		float bombY = centerY - bounds.height / 2f; // at feet level
+		bombs.add(new Bomb(bombX, bombY, this));
 	}
 
 	private void updateBounds() { bounds.x = position.x; bounds.y = position.y; }

@@ -37,9 +37,16 @@ public class Bomb implements Disposable {
         ON, EXPLODING, EXPLODED
     }
 
+    private final Object owner; // who placed this bomb (player or enemy); used for friendly-fire rules
+
     public Bomb(float x, float y) {
+        this(x, y, null);
+    }
+
+    public Bomb(float x, float y, Object owner) {
         position = new Vector2(x, y);
         bounds = new Rectangle(x, y, BOMB_SIZE, BOMB_SIZE);
+        this.owner = owner;
         loadAnimations();
     }
 
@@ -141,22 +148,22 @@ public class Bomb implements Disposable {
     public float getExplosionRadius() { return EXPLOSION_RADIUS; }
     public boolean hasExploded() { return hasExploded; }
 
-    // Check if player is in explosion range
-    public boolean isPlayerInExplosionRange(Vector2 playerPosition, float playerWidth, float playerHeight) {
+    // Generic explosion range check for any actor-like rectangle
+    public boolean isInExplosionRange(Vector2 targetPosition, float targetWidth, float targetHeight) {
         if (currentState != BombState.EXPLODING) return false;
-
-        // Calculate distance between bomb center and player center
-        float bombCenterX = position.x + BOMB_SIZE / 2;
-        float bombCenterY = position.y + BOMB_SIZE / 2;
-        float playerCenterX = playerPosition.x + playerWidth / 2;
-        float playerCenterY = playerPosition.y + playerHeight / 2;
-
-        float distance = (float) Math.sqrt(
-            Math.pow(bombCenterX - playerCenterX, 2) +
-            Math.pow(bombCenterY - playerCenterY, 2)
-        );
-
+        float bombCenterX = position.x + BOMB_SIZE / 2f;
+        float bombCenterY = position.y + BOMB_SIZE / 2f;
+        float targetCenterX = targetPosition.x + targetWidth / 2f;
+        float targetCenterY = targetPosition.y + targetHeight / 2f;
+        float dx = bombCenterX - targetCenterX;
+        float dy = bombCenterY - targetCenterY;
+        float distance = (float)Math.sqrt(dx * dx + dy * dy);
         return distance <= EXPLOSION_RADIUS;
+    }
+
+    // Friendly fire policy: bombs damage any actor, including the owner
+    public boolean canDamage(Object actor) {
+        return true;
     }
 
     @Override

@@ -17,6 +17,8 @@ public class EnemyBaldPirate {
 	private int health = 100;
 	private boolean dead = false;
 	private java.util.Set<Bomb> damagedBy = new java.util.HashSet<>();
+	private float hitTimer = 0f;
+	private BotAI ai = new RandomPatrolAI();
 
 	public enum State { IDLE, RUN, JUMP, FALL, HIT, DEAD }
 	private State state = State.IDLE;
@@ -33,12 +35,11 @@ public class EnemyBaldPirate {
 
 	public void update(float delta, Vector2 playerPos) {
 		if (dead) return;
-		float dir = Math.signum(playerPos.x - (position.x + bounds.width / 2f));
-		float xVel = dir * speed;
-		if (dir < 0) facingRight = false; else if (dir > 0) facingRight = true;
-		if (body != null) {
-			body.setLinearVelocity(xVel / 64f, body.getLinearVelocity().y);
-		}
+		facingRight = ai.update(delta, tileMap, position, bounds, body, facingRight, speed);
+		if (hitTimer > 0f) hitTimer -= delta;
+		float vx = (body != null) ? Math.abs(body.getLinearVelocity().x) : 0f;
+		EnemyAnimationManager.State anim = dead ? EnemyAnimationManager.State.DEAD : (hitTimer > 0f ? EnemyAnimationManager.State.HIT : (vx > 0.05f ? EnemyAnimationManager.State.RUN : EnemyAnimationManager.State.IDLE));
+		animationManager.update(delta, anim);
 	}
 
 	public void syncFromPhysics() {
@@ -59,11 +60,15 @@ public class EnemyBaldPirate {
 	public Rectangle getBounds() { return bounds; }
 	public Vector2 getPosition() { return position; }
 
+	public String getDebugState() {
+		return animationManager.getCurrentState().name();
+	}
+
 	public void applyBombs(java.util.List<Bomb> bombs) {
 		if (dead) return;
 		for (Bomb b : bombs) {
 			if (b.getCurrentState() == Bomb.BombState.EXPLODING) {
-				if (!damagedBy.contains(b) && b.isPlayerInExplosionRange(position, bounds.width, bounds.height)) {
+				if (!damagedBy.contains(b) && b.canDamage(this) && b.isInExplosionRange(position, bounds.width, bounds.height)) {
 					takeDamage(20);
 					damagedBy.add(b);
 				}
@@ -76,6 +81,7 @@ public class EnemyBaldPirate {
 
 	private void takeDamage(int dmg) {
 		health = Math.max(0, health - dmg);
+		hitTimer = 0.6f;
 		if (health == 0) {
 			dead = true;
 			if (body != null) {

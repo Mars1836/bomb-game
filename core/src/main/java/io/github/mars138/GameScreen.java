@@ -159,6 +159,14 @@ public class GameScreen implements Screen {
             font.setColor(Color.WHITE);
         }
 
+        // Enemy debug states
+        float y = Gdx.graphics.getHeight() - 240;
+        font.setColor(Color.CYAN);
+        font.draw(batch, "Enemy Cucumber State: " + (enemy != null ? enemy.getDebugState() : "N/A"), 10, y);
+        y -= 20;
+        font.draw(batch, "Enemy Bald Pirate State: " + (enemy2 != null ? enemy2.getDebugState() : "N/A"), 10, y);
+        font.setColor(Color.WHITE);
+
         // Controls info
         font.setColor(Color.YELLOW);
         font.draw(batch, "Controls:", 10, Gdx.graphics.getHeight() - 120);

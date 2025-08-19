@@ -93,6 +93,16 @@ public class TileMap {
 		}
 	}
 
+	// World query helpers
+	public boolean isSolidAtPixel(float pixelX, float pixelY) {
+		if (pixelX < 0 || pixelY < 0) return false;
+		int tileX = (int)(pixelX / TILE_SIZE);
+		int tileYFromBottom = (int)(pixelY / TILE_SIZE);
+		int mapY = MAP_HEIGHT - 1 - tileYFromBottom; // convert world-bottom origin to map's top-left origin
+		if (tileX < 0 || tileX >= MAP_WIDTH || mapY < 0 || mapY >= MAP_HEIGHT) return false;
+		return mapData[mapY][tileX] == 1;
+	}
+
 	// Expose Box2D world for player to use
 	public Box2DWorld getBox2DWorld() { return box2DWorld; }
 
