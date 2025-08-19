@@ -3,10 +3,14 @@ package io.github.mars138;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.ScreenUtils;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.utils.viewport.ScreenViewport;
+import com.badlogic.gdx.utils.viewport.Viewport;
 
 public class GameScreen implements Screen {
     private SpriteBatch batch;
@@ -14,6 +18,10 @@ public class GameScreen implements Screen {
     private Player player;
     private TileMap tileMap;
     private float gameTime = 0f;
+    private OrthographicCamera camera;
+    private OrthographicCamera uiCamera;
+    private Viewport worldViewport;
+    private Viewport uiViewport;
 
     public GameScreen() {
         batch = new SpriteBatch();
@@ -28,6 +36,12 @@ public class GameScreen implements Screen {
         float playerX = Gdx.graphics.getWidth() / 2f - 32f; // Adjusted for larger size
         float playerY = 200f; // Start above ground
         player = new Player(playerX, playerY, tileMap);
+
+        // Cameras: world camera follows player, UI camera stays fixed
+        camera = new OrthographicCamera();
+        worldViewport = new ScreenViewport(camera);
+        uiCamera = new OrthographicCamera();
+        uiViewport = new ScreenViewport(uiCamera);
     }
 
     @Override
@@ -42,10 +56,16 @@ public class GameScreen implements Screen {
         // Update game logic
         player.update(delta);
 
+        // Update camera to follow player
+        updateCamera();
+
         // Clear screen
         ScreenUtils.clear(0.1f, 0.1f, 0.2f, 1f);
 
         // Begin rendering
+        worldViewport.apply();
+        camera.update();
+        batch.setProjectionMatrix(camera.combined);
         batch.begin();
 
         // Render tile map first (background)
@@ -54,10 +74,31 @@ public class GameScreen implements Screen {
         // Render player
         player.render(batch);
 
-        // Render UI
+        // Render UI with UI camera
+        uiViewport.apply();
+        batch.setProjectionMatrix(uiCamera.combined);
         renderUI();
 
         batch.end();
+    }
+
+    private void updateCamera() {
+        float viewportWidth = worldViewport.getWorldWidth();
+        float viewportHeight = worldViewport.getWorldHeight();
+
+        float targetX = player.getPosition().x + player.getBounds().width / 2f;
+        float targetY = player.getPosition().y + player.getBounds().height / 2f;
+
+        float mapWidthPx = tileMap.getMapWidth() * tileMap.getTileSize();
+        float mapHeightPx = tileMap.getMapHeight() * tileMap.getTileSize();
+
+        float minX = viewportWidth / 2f;
+        float maxX = Math.max(minX, mapWidthPx - viewportWidth / 2f);
+        float minY = viewportHeight / 2f;
+        float maxY = Math.max(minY, mapHeightPx - viewportHeight / 2f);
+
+        camera.position.x = MathUtils.clamp(targetX, minX, maxX);
+        camera.position.y = MathUtils.clamp(targetY, minY, maxY);
     }
 
     private void renderUI() {
@@ -113,7 +154,8 @@ public class GameScreen implements Screen {
 
     @Override
     public void resize(int width, int height) {
-        // Handle screen resize if needed
+        worldViewport.update(width, height, false);
+        uiViewport.update(width, height, true);
     }
 
     @Override

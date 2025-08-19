@@ -10,6 +10,7 @@ public class Box2DWorld implements Disposable {
 	private World world;
 	private List<Body> tileBodies;
 	private Body playerBody;
+	private int groundContacts = 0;
 
 	// Box2D uses meters, so we need to convert from pixels
 	private static final float PIXELS_PER_METER = 64f; // 64 pixels = 1 meter
@@ -17,6 +18,12 @@ public class Box2DWorld implements Disposable {
 	public Box2DWorld() {
 		world = new World(new Vector2(0, -9.8f), true);
 		tileBodies = new ArrayList<>();
+		world.setContactListener(new ContactListener() {
+			@Override public void beginContact(Contact contact) { handleContactDelta(contact, +1); }
+			@Override public void endContact(Contact contact) { handleContactDelta(contact, -1); }
+			@Override public void preSolve(Contact contact, Manifold oldManifold) { }
+			@Override public void postSolve(Contact contact, ContactImpulse impulse) { }
+		});
 	}
 
 	public void createTileBodies(int[][] mapData, int tileSize) {
@@ -116,6 +123,18 @@ public class Box2DWorld implements Disposable {
 		playerBody.createFixture(fixtureDef);
 		playerShape.dispose();
 
+		// Foot sensor for reliable ground detection
+		PolygonShape footShape = new PolygonShape();
+		float footHalfWidth = halfWidth * 0.9f;
+		float footHalfHeight = (2f) / PIXELS_PER_METER; // 2px tall sensor
+		footShape.setAsBox(footHalfWidth, footHalfHeight, new Vector2(0, -halfHeight), 0);
+		FixtureDef footFixtureDef = new FixtureDef();
+		footFixtureDef.shape = footShape;
+		footFixtureDef.isSensor = true;
+		Fixture foot = playerBody.createFixture(footFixtureDef);
+		foot.setUserData("FOOT");
+		footShape.dispose();
+
 		// Improve collision handling across tile seams
 		playerBody.setBullet(true);
 
@@ -144,10 +163,7 @@ public class Box2DWorld implements Disposable {
 	}
 
 	public boolean isPlayerOnGround() {
-		if (playerBody != null) {
-			return Math.abs(playerBody.getLinearVelocity().y) < 1.0f;
-		}
-		return false;
+		return groundContacts > 0;
 	}
 
 	public void applyPlayerForce(float forceX, float forceY) {
@@ -168,6 +184,19 @@ public class Box2DWorld implements Disposable {
 		if (playerBody != null) {
 			Vector2 impulse = new Vector2(impulseX / PIXELS_PER_METER, impulseY / PIXELS_PER_METER);
 			playerBody.applyLinearImpulse(impulse, playerBody.getWorldCenter(), true);
+		}
+	}
+
+	private void handleContactDelta(Contact contact, int delta) {
+		Fixture a = contact.getFixtureA();
+		Fixture b = contact.getFixtureB();
+		if (a == null || b == null) return;
+		boolean footInvolved = ("FOOT".equals(a.getUserData())) || ("FOOT".equals(b.getUserData()));
+		if (!footInvolved) return;
+		Fixture other = ("FOOT".equals(a.getUserData())) ? b : a;
+		Body otherBody = other.getBody();
+		if (otherBody != null && otherBody.getType() == BodyDef.BodyType.StaticBody) {
+			groundContacts = Math.max(0, groundContacts + delta);
 		}
 	}
 

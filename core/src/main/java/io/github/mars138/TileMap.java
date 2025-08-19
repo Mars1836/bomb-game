@@ -29,6 +29,8 @@ public class TileMap {
 		try {
 			Texture texture4 = new Texture(Gdx.files.internal(path4));
 			Texture texture5 = new Texture(Gdx.files.internal(path5));
+			texture4.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+			texture5.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
 			tileTextures[0] = new TextureRegion(texture4);
 			tileTextures[1] = new TextureRegion(texture5);
 		} catch (Exception e) {
@@ -61,9 +63,9 @@ public class TileMap {
 			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
 			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
 			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-			{1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
+			{1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1},
+			{1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,1},
+			{1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1}
 		};
 		mapData = new int[map.length][map[0].length];
 		for (int y = 0; y < map.length; y++) {

@@ -40,6 +40,7 @@ public class Player {
 	private boolean moveLeft = false;
 	private boolean moveRight = false;
 	private boolean jumpPressed = false;
+	private boolean canJump = true;
 
 	public Player(float x, float y, TileMap tileMap) {
 		position = new Vector2(x, y);
@@ -75,10 +76,11 @@ public class Player {
 		float xVel = moveLeft ? -speed : moveRight ? speed : 0f;
 		if (xVel < 0) facingRight = false; else if (xVel > 0) facingRight = true;
 		if (tileMap != null && tileMap.getBox2DWorld() != null) {
-			if (jumpPressed && isOnGround) {
+			if (jumpPressed && isOnGround && canJump) {
 				tileMap.getBox2DWorld().applyPlayerImpulse(0, jumpForce);
 				isOnGround = false;
 				jumpPressed = false;
+				canJump = false;
 			}
 			Vector2 currVel = tileMap.getBox2DWorld().getPlayerVelocity();
 			tileMap.getBox2DWorld().setPlayerVelocity(xVel, currVel.y);
@@ -89,7 +91,19 @@ public class Player {
 			velocity.set(boxVel);
 			bounds.x = position.x;
 			bounds.y = position.y;
+			boolean wasGround = isOnGround;
 			isOnGround = tileMap.getBox2DWorld().isPlayerOnGround();
+			if (isOnGround && !wasGround) {
+				canJump = true;
+			}
+
+			// Kill zone: if player falls below the map, trigger death -> disappeared
+			float killY = -tileMap.getTileSize() * 2f;
+			if (position.y < killY && currentState != PlayerState.DEAD && currentState != PlayerState.DISAPPEARED) {
+				health = 0;
+				currentState = PlayerState.DEAD;
+				stateTime = 0f;
+			}
 		} else {
 			position.x += xVel * deltaTime;
 		}
