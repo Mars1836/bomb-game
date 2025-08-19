@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.physics.box2d.Body;
 
 public class Bomb implements Disposable {
         // Position and bounds
@@ -38,15 +39,24 @@ public class Bomb implements Disposable {
     }
 
     private final Object owner; // who placed this bomb (player or enemy); used for friendly-fire rules
+    private Body body; // optional Box2D body for physics fall/inertia
 
     public Bomb(float x, float y) {
-        this(x, y, null);
+        this(x, y, null, null, 0f, 0f);
     }
 
     public Bomb(float x, float y, Object owner) {
+        this(x, y, owner, null, 0f, 0f);
+    }
+
+    public Bomb(float x, float y, Object owner, Box2DWorld world, float initialVelX, float initialVelY) {
         position = new Vector2(x, y);
         bounds = new Rectangle(x, y, BOMB_SIZE, BOMB_SIZE);
         this.owner = owner;
+        if (world != null) {
+            // Create a dynamic body for bomb with initial velocity
+            this.body = world.createBombBody(x, y, BOMB_SIZE, initialVelX, initialVelY);
+        }
         loadAnimations();
     }
 
@@ -96,6 +106,16 @@ public class Bomb implements Disposable {
     public void update(float deltaTime) {
         stateTime += deltaTime;
 
+        // Sync physics position if using Box2D
+        if (body != null) {
+            Vector2 wp = body.getPosition();
+            // body position is center in meters; convert to pixel bottom-left
+            float px = wp.x * 64f - BOMB_SIZE / 2f;
+            float py = wp.y * 64f - BOMB_SIZE / 2f;
+            position.set(px, py);
+            bounds.setPosition(px, py);
+        }
+
         switch (currentState) {
             case ON:
                 // Countdown to explosion
@@ -111,6 +131,11 @@ public class Bomb implements Disposable {
                 if (explosionAnimation.isAnimationFinished(stateTime)) {
                     currentState = BombState.EXPLODED;
                     exploded = true;
+                    // Destroy physics body once finished
+                    if (body != null) {
+                        try { body.getWorld().destroyBody(body); } catch (Exception ignored) {}
+                        body = null;
+                    }
                 }
                 break;
 

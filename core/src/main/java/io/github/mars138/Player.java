@@ -145,7 +145,7 @@ public class Player {
 
 	private void updateBombs(float deltaTime) {
 		if (bombCooldown > 0) bombCooldown -= deltaTime;
-		if (placeBombPressed && bombCooldown <= 0 && isOnGround) { placeBomb(); bombCooldown = BOMB_COOLDOWN_TIME; placeBombPressed = false; }
+		if (placeBombPressed && bombCooldown <= 0) { placeBomb(); bombCooldown = BOMB_COOLDOWN_TIME; placeBombPressed = false; }
 		Iterator<Bomb> iterator = bombs.iterator();
 		while (iterator.hasNext()) {
 			Bomb bomb = iterator.next();
@@ -160,17 +160,19 @@ public class Player {
 	private void placeBomb() {
 		float centerX;
 		float centerY;
+		float velX = 0f, velY = 0f;
 		if (tileMap != null && tileMap.getBox2DWorld() != null) {
 			Vector2 cen = tileMap.getBox2DWorld().getPlayerPosition(); // Box2D center (pixels)
-			centerX = cen.x;
-			centerY = cen.y;
+			Vector2 v = tileMap.getBox2DWorld().getPlayerVelocity();
+			centerX = cen.x; centerY = cen.y; velX = v.x; velY = v.y;
 		} else {
 			centerX = position.x + bounds.width / 2f;
 			centerY = position.y + bounds.height / 2f;
 		}
 		float bombX = centerX - 40f; // Bomb is 80x80 so offset by half
 		float bombY = centerY - bounds.height / 2f; // at feet level
-		bombs.add(new Bomb(bombX, bombY, this));
+		Bomb bomb = new Bomb(bombX, bombY, this, tileMap != null ? tileMap.getBox2DWorld() : null, velX, velY);
+		bombs.add(bomb);
 	}
 
 	private void updateBounds() { bounds.x = position.x; bounds.y = position.y; }

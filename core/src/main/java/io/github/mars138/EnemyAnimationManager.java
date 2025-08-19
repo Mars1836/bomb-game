@@ -32,8 +32,9 @@ public class EnemyAnimationManager implements Disposable {
 		loadAnimationIfExists(State.RUN, basePath + "2-Run/");
 		loadAnimationIfExists(State.JUMP, basePath + "4-Jump/");
 		loadAnimationIfExists(State.FALL, basePath + "5-Fall/");
-		loadAnimationIfExists(State.HIT, basePath + "9-Hit/");
-		loadAnimationIfExists(State.DEAD, basePath + "10-Dead Hit/");
+		// Support both folder schemes across enemy sets
+		loadFirstAvailable(State.HIT, new String[]{ "9-Hit/", "8-Hit/" });
+		loadFirstAvailable(State.DEAD, new String[]{ "10-Dead Hit/", "9-Dead Hit/", "11-Dead Ground/" });
 
 		for (State s : State.values()) {
 			if (!animations.containsKey(s)) {
@@ -42,7 +43,7 @@ public class EnemyAnimationManager implements Disposable {
 		}
 	}
 
-	private void loadAnimationIfExists(State state, String dirPath) {
+	private boolean loadAnimationIfExists(State state, String dirPath) {
 		Array<TextureRegion> frames = new Array<>();
 		for (int i = 1; i < 999; i++) {
 			String framePath = dirPath + i + ".png";
@@ -56,6 +57,14 @@ public class EnemyAnimationManager implements Disposable {
 			TextureRegion[] arr = frames.toArray(TextureRegion.class);
 			framesByState.put(state, arr);
 			animations.put(state, new Animation<>(FRAME_DURATION, arr));
+			return true;
+		}
+		return false;
+	}
+
+	private void loadFirstAvailable(State state, String[] subDirs) {
+		for (String sub : subDirs) {
+			if (loadAnimationIfExists(state, basePath + sub)) return;
 		}
 	}
 

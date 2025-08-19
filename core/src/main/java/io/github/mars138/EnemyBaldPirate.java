@@ -64,6 +64,8 @@ public class EnemyBaldPirate {
 		return animationManager.getCurrentState().name();
 	}
 
+	public int getHealth() { return health; }
+
 	public void applyBombs(java.util.List<Bomb> bombs) {
 		if (dead) return;
 		for (Bomb b : bombs) {

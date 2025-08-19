@@ -84,6 +84,8 @@ public class EnemyCucumber {
 		return animationManager.getCurrentState().name();
 	}
 
+	public int getHealth() { return health; }
+
 	private void takeDamage(int dmg) {
 		health = Math.max(0, health - dmg);
 		hitTimer = 0.6f; // show HIT briefly

@@ -17,6 +17,7 @@ public class Box2DWorld implements Disposable {
 	private static final short CATEGORY_PLAYER = 0x0002;
 	private static final short CATEGORY_ENEMY = 0x0004;
 	private static final short CATEGORY_FOOT = 0x0008;
+	private static final short CATEGORY_BOMB = 0x0010;
 
 	// Box2D uses meters, so we need to convert from pixels
 	private static final float PIXELS_PER_METER = 64f; // 64 pixels = 1 meter
@@ -180,6 +181,35 @@ public class Box2DWorld implements Disposable {
 
 		body.setBullet(true);
 		body.setLinearDamping(0f);
+		return body;
+	}
+
+	public Body createBombBody(float pixelX, float pixelY, float sizePixels, float initialVelXPixelsPerSec, float initialVelYPixelsPerSec) {
+		float worldX = (pixelX + sizePixels / 2f) / PIXELS_PER_METER;
+		float worldY = (pixelY + sizePixels / 2f) / PIXELS_PER_METER;
+
+		BodyDef bodyDef = new BodyDef();
+		bodyDef.type = BodyDef.BodyType.DynamicBody;
+		bodyDef.position.set(worldX, worldY);
+		bodyDef.fixedRotation = true;
+		Body body = world.createBody(bodyDef);
+
+		PolygonShape shape = new PolygonShape();
+		float half = (sizePixels / 2f) / PIXELS_PER_METER;
+		shape.setAsBox(half, half);
+
+		FixtureDef fixtureDef = new FixtureDef();
+		fixtureDef.shape = shape;
+		fixtureDef.friction = 0.2f;
+		fixtureDef.restitution = 0.0f;
+		fixtureDef.density = 1.0f;
+		// Bombs collide only with tiles; can overlap actors
+		filterSet(fixtureDef.filter, CATEGORY_BOMB, CATEGORY_TILE);
+		body.createFixture(fixtureDef);
+		shape.dispose();
+
+		body.setLinearDamping(0.05f);
+		body.setLinearVelocity(initialVelXPixelsPerSec / PIXELS_PER_METER, initialVelYPixelsPerSec / PIXELS_PER_METER);
 		return body;
 	}
 
