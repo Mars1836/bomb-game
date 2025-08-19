@@ -13,7 +13,7 @@ public class Player {
 	private Vector2 position;
 	private Vector2 velocity;
 	private float speed = 300f;
-	private float jumpForce = 500f;
+	private float jumpForce = 300f;
 	private boolean isOnGround = false;
 
 	private Rectangle bounds;
@@ -73,9 +73,10 @@ public class Player {
 	private void updateMovement(float deltaTime) {
 		if (currentState == PlayerState.DEAD) return;
 		float xVel = moveLeft ? -speed : moveRight ? speed : 0f;
+		if (xVel < 0) facingRight = false; else if (xVel > 0) facingRight = true;
 		if (tileMap != null && tileMap.getBox2DWorld() != null) {
 			if (jumpPressed && isOnGround) {
-				tileMap.getBox2DWorld().applyPlayerForce(0, jumpForce);
+				tileMap.getBox2DWorld().applyPlayerImpulse(0, jumpForce);
 				isOnGround = false;
 				jumpPressed = false;
 			}
@@ -84,7 +85,7 @@ public class Player {
 			tileMap.getBox2DWorld().update(deltaTime);
 			Vector2 boxPos = tileMap.getBox2DWorld().getPlayerPosition();
 			Vector2 boxVel = tileMap.getBox2DWorld().getPlayerVelocity();
-			position.set(boxPos);
+			position.set(boxPos.x - bounds.width / 2f, boxPos.y - bounds.height / 2f);
 			velocity.set(boxVel);
 			bounds.x = position.x;
 			bounds.y = position.y;

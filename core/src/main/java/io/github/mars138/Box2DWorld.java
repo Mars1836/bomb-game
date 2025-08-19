@@ -105,7 +105,7 @@ public class Box2DWorld implements Disposable {
 
 	public boolean isPlayerOnGround() {
 		if (playerBody != null) {
-			return Math.abs(playerBody.getLinearVelocity().y) < 0.1f;
+			return Math.abs(playerBody.getLinearVelocity().y) < 1.0f;
 		}
 		return false;
 	}
@@ -120,6 +120,13 @@ public class Box2DWorld implements Disposable {
 	public void setPlayerVelocity(float velocityX, float velocityY) {
 		if (playerBody != null) {
 			playerBody.setLinearVelocity(velocityX / PIXELS_PER_METER, velocityY / PIXELS_PER_METER);
+		}
+	}
+
+	public void applyPlayerImpulse(float impulseX, float impulseY) {
+		if (playerBody != null) {
+			Vector2 impulse = new Vector2(impulseX / PIXELS_PER_METER, impulseY / PIXELS_PER_METER);
+			playerBody.applyLinearImpulse(impulse, playerBody.getWorldCenter(), true);
 		}
 	}
 
