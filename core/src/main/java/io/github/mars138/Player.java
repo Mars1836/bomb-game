@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.physics.box2d.Body;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.HashSet;
@@ -16,13 +17,14 @@ public class Player {
     // Position and movement - Optimized for higher FPS
     private Vector2 position;
     private Vector2 velocity;
-    private float speed = 300f; // Increased from 200f for smoother movement
-    private float jumpForce = 500f; // Increased from 400f for better jump feel
+    private float speed = 300f; // pixels/sec horizontal
+    private float jumpForce = 500f; // pixels force for jump
     private boolean isOnGround = false;
 
-    // Physics - Optimized for higher FPS
-    private float gravity = -1000f; // Increased from -800f for more responsive physics
+    // Use Box2D physics
     private Rectangle bounds;
+    private TileMap tileMap;
+    private Body playerBody;
 
     // Animation
     private AnimationManager animationManager;
@@ -34,8 +36,6 @@ public class Player {
     private int health = 100;
     private int maxHealth = 100;
     private boolean facingRight = true;
-
-    // Hit effect properties - REMOVED
 
     // Bomb system
     private int bombCount = 999; // Unlimited bombs
@@ -51,17 +51,22 @@ public class Player {
     private boolean moveRight = false;
     private boolean jumpPressed = false;
 
-    public Player(float x, float y) {
+    public Player(float x, float y, TileMap tileMap) {
         position = new Vector2(x, y);
         velocity = new Vector2(0, 0);
-        bounds = new Rectangle(x, y, 64, 64); // Increased size from 32x32 to 64x64
+        bounds = new Rectangle(x, y, 64, 64);
         bombs = new ArrayList<Bomb>();
         damagedBombs = new HashSet<Bomb>();
+        this.tileMap = tileMap;
+
+        // Create Box2D body for player
+        if (tileMap != null && tileMap.getBox2DWorld() != null) {
+            playerBody = tileMap.getBox2DWorld().createPlayerBody(x, y, bounds.width, bounds.height);
+        }
 
         // Initialize animation manager
         animationManager = new AnimationManager();
 
-        // Debug: Check initial health values
         System.out.println("Player created - Initial Health: " + health + ", MaxHealth: " + maxHealth);
     }
 
@@ -79,11 +84,9 @@ public class Player {
             return;
         }
 
-        // Reset movement flags
         moveLeft = false;
         moveRight = false;
 
-        // Keyboard input
         if (Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT)) {
             moveLeft = true;
             facingRight = false;
@@ -106,36 +109,36 @@ public class Player {
             return;
         }
 
-        // Horizontal movement
-        if (moveLeft) {
-            velocity.x = -speed;
-        } else if (moveRight) {
-            velocity.x = speed;
+        // Horizontal velocity (pixels/sec)
+        float xVel = 0f;
+        if (moveLeft) xVel = -speed;
+        else if (moveRight) xVel = speed;
+
+        // Apply horizontal velocity via Box2D (conversion done inside helper)
+        if (tileMap != null && tileMap.getBox2DWorld() != null) {
+            // Jump
+            if (jumpPressed && isOnGround) {
+                tileMap.getBox2DWorld().applyPlayerForce(0, jumpForce);
+                isOnGround = false;
+                jumpPressed = false;
+            }
+
+            // Set horizontal velocity preserving current vertical velocity
+            Vector2 currVel = tileMap.getBox2DWorld().getPlayerVelocity();
+            tileMap.getBox2DWorld().setPlayerVelocity(xVel, currVel.y);
+
+            // Step world and sync position/velocity
+            tileMap.getBox2DWorld().update(deltaTime);
+            Vector2 boxPos = tileMap.getBox2DWorld().getPlayerPosition();
+            Vector2 boxVel = tileMap.getBox2DWorld().getPlayerVelocity();
+            position.set(boxPos);
+            velocity.set(boxVel);
+            bounds.x = position.x;
+            bounds.y = position.y;
+            isOnGround = tileMap.getBox2DWorld().isPlayerOnGround();
         } else {
-            velocity.x = 0;
-        }
-
-        // Jumping
-        if (jumpPressed && isOnGround) {
-            velocity.y = jumpForce;
-            isOnGround = false;
-            jumpPressed = false;
-        }
-
-        // Apply gravity
-        if (!isOnGround) {
-            velocity.y += gravity * deltaTime;
-        }
-
-        // Update position
-        position.x += velocity.x * deltaTime;
-        position.y += velocity.y * deltaTime;
-
-        // Simple ground collision (you can expand this later)
-        if (position.y <= 0) {
-            position.y = 0;
-            velocity.y = 0;
-            isOnGround = true;
+            // Fallback simple motion if Box2D not present
+            position.x += xVel * deltaTime;
         }
 
         // Screen boundaries
@@ -145,50 +148,38 @@ public class Player {
         }
     }
 
-        private void updateAnimation(float deltaTime) {
+    private void updateAnimation(float deltaTime) {
         stateTime += deltaTime;
 
         // Update state based on movement (only if not hitting, dead, or disappeared)
         if (currentState == PlayerState.DEAD) {
-            // Handle death state
             deadTimer += deltaTime;
-            if (deadTimer >= 1.0f) { // After 1 second
+            if (deadTimer >= 1.0f) {
                 System.out.println("Player disappearing after death...");
-                currentState = PlayerState.DISAPPEARED; // Set to disappeared state
+                currentState = PlayerState.DISAPPEARED;
                 deadTimer = 0f;
             }
         } else if (currentState == PlayerState.DISAPPEARED) {
-            // Stay in DISAPPEARED state - don't change
             System.out.println("Player is disappeared, staying in disappeared state");
         } else if (currentState == PlayerState.HIT) {
-            // Check if HIT animation is finished (8 frames * 0.05s = 0.4s + 0.5s extra = 0.9s total)
             if (stateTime >= 0.9f) {
                 System.out.println("HIT animation finished, returning to movement state");
-                // HIT animation finished, return to normal movement
                 if (!isOnGround) {
-                    if (velocity.y > 0) {
-                        currentState = PlayerState.JUMP;
-                    } else {
-                        currentState = PlayerState.FALL;
-                    }
+                    if (velocity.y > 0) currentState = PlayerState.JUMP;
+                    else currentState = PlayerState.FALL;
                 } else if (Math.abs(velocity.x) > 0.1f) {
                     currentState = PlayerState.RUN;
                 } else {
                     currentState = PlayerState.IDLE;
                 }
-                stateTime = 0f; // Reset state time for next animation
+                stateTime = 0f;
             } else {
                 System.out.println("HIT animation still playing, time: " + stateTime + "/0.9s");
             }
-            // If HIT animation is still playing, stay in HIT state
         } else {
-            // Normal movement states
             if (!isOnGround) {
-                if (velocity.y > 0) {
-                    currentState = PlayerState.JUMP;
-                } else {
-                    currentState = PlayerState.FALL;
-                }
+                if (velocity.y > 0) currentState = PlayerState.JUMP;
+                else currentState = PlayerState.FALL;
             } else if (Math.abs(velocity.x) > 0.1f) {
                 currentState = PlayerState.RUN;
             } else {
@@ -196,41 +187,30 @@ public class Player {
             }
         }
 
-        // Update animation
         animationManager.update(deltaTime, currentState);
     }
 
     private void updateBombs(float deltaTime) {
-        // Update bomb cooldown
-        if (bombCooldown > 0) {
-            bombCooldown -= deltaTime;
-        }
+        if (bombCooldown > 0) bombCooldown -= deltaTime;
 
-        // Handle bomb placement - only when on ground
         if (placeBombPressed && bombCooldown <= 0 && isOnGround) {
             placeBomb();
             bombCooldown = BOMB_COOLDOWN_TIME;
             placeBombPressed = false;
         }
 
-        // Update existing bombs and check collision
         Iterator<Bomb> iterator = bombs.iterator();
         while (iterator.hasNext()) {
             Bomb bomb = iterator.next();
             bomb.update(deltaTime);
 
-            // Check if player is hit by bomb explosion
             if (bomb.getCurrentState() == Bomb.BombState.EXPLODING) {
                 if (bomb.isPlayerInExplosionRange(position, bounds.width, bounds.height)) {
-                    // Only damage player once per bomb explosion
                     if (!damagedBombs.contains(bomb)) {
                         System.out.println("Player hit by bomb explosion!");
                         System.out.println("Current health before explosion: " + health);
-                        takeDamage(20); // Take damage from explosion
-                        // HIT state is now set in takeDamage() method
+                        takeDamage(20);
                         System.out.println("Current health after explosion: " + health);
-
-                        // Mark this bomb as having damaged the player
                         damagedBombs.add(bomb);
                     } else {
                         System.out.println("Player already damaged by this bomb, skipping...");
@@ -238,21 +218,16 @@ public class Player {
                 }
             }
 
-            // Remove exploded bombs
             if (bomb.isExploded()) {
-                // Remove from damaged bombs set when bomb is removed
                 damagedBombs.remove(bomb);
                 iterator.remove();
             }
         }
     }
 
-        private void placeBomb() {
-        // Place bomb at player's feet (unlimited bombs)
-        float bombX = position.x + bounds.width / 2 - 40; // Center bomb on player (adjusted for 80x80 bomb)
+    private void placeBomb() {
+        float bombX = position.x + bounds.width / 2 - 40;
         float bombY = position.y;
-
-        // Create a new bomb with assets
         Bomb newBomb = new Bomb(bombX, bombY);
         bombs.add(newBomb);
         System.out.println("Bomb placed at: (" + bombX + ", " + bombY + ")");
@@ -263,22 +238,16 @@ public class Player {
         bounds.y = position.y;
     }
 
-            public void render(SpriteBatch batch) {
-        // Don't render player if disappeared
+    public void render(SpriteBatch batch) {
         if (currentState == PlayerState.DISAPPEARED) {
-            // Only render bombs when player disappeared
             for (Bomb bomb : bombs) {
                 bomb.render(batch);
             }
             return;
         }
 
-        // Render player (including when dead for Dead Hit animation)
         TextureRegion currentFrame = animationManager.getCurrentFrame();
         if (currentFrame != null) {
-            float drawX = facingRight ? position.x : position.x + bounds.width;
-            float drawY = position.y;
-
             batch.draw(currentFrame,
                 facingRight ? position.x : position.x + bounds.width,
                 position.y,
@@ -286,60 +255,39 @@ public class Player {
                 bounds.height);
         }
 
-        // Render bombs
         for (Bomb bomb : bombs) {
             bomb.render(batch);
         }
     }
 
-        public void takeDamage(int damage) {
+    public void takeDamage(int damage) {
         int oldHealth = health;
-
-        // Debug: Check current health before damage
         System.out.println("Before damage - Health: " + health + ", MaxHealth: " + maxHealth);
-
-        // Normal damage calculation - no more "leave 1 HP" logic
         health = Math.max(0, health - damage);
-
         System.out.println("Damage calculation - Requested: " + damage + ", Actual: " + damage);
         System.out.println("Player took " + damage + " damage. Health: " + oldHealth + " -> " + health);
-
         if (health <= 0) {
             currentState = PlayerState.DEAD;
-            stateTime = 0f; // Reset animation time for death animation
+            stateTime = 0f;
             System.out.println("Player is DEAD!");
         } else if (oldHealth > health) {
-            // Only set HIT state if we actually took damage and survived
             currentState = PlayerState.HIT;
-            stateTime = 0f; // Reset animation time for hit animation
+            stateTime = 0f;
             System.out.println("Player is HIT! State changed to HIT");
         }
     }
 
-    public void heal(int amount) {
-        health = Math.min(maxHealth, health + amount);
-    }
-
-    public void addBomb() {
-        bombCount = Math.min(maxBombCount, bombCount + 1);
-    }
-
-    public void refillBombs() {
-        bombCount = maxBombCount;
-    }
-
+    public void heal(int amount) { health = Math.min(maxHealth, health + amount); }
+    public void addBomb() { bombCount = Math.min(maxBombCount, bombCount + 1); }
+    public void refillBombs() { bombCount = maxBombCount; }
     public void resetPlayer() {
         health = maxHealth;
         currentState = PlayerState.IDLE;
         stateTime = 0f;
-        deadTimer = 0f; // Reset death timer
-        // Clear all bombs
+        deadTimer = 0f;
         bombs.clear();
-        // Clear damaged bombs tracking
         damagedBombs.clear();
-        // Reset position to starting position
-        setPosition(400, 100); // You can adjust these coordinates
-
+        setPosition(400, 100);
         System.out.println("Player reset - Health: " + health + ", MaxHealth: " + maxHealth);
     }
 
@@ -357,10 +305,7 @@ public class Player {
     public ArrayList<Bomb> getBombs() { return bombs; }
 
     // Setters
-    public void setPosition(float x, float y) {
-        position.set(x, y);
-        updateBounds();
-    }
+    public void setPosition(float x, float y) { position.set(x, y); updateBounds(); }
     public void setSpeed(float speed) { this.speed = speed; }
     public void setJumpForce(float jumpForce) { this.jumpForce = jumpForce; }
 

@@ -12,6 +12,7 @@ public class GameScreen implements Screen {
     private SpriteBatch batch;
     private BitmapFont font;
     private Player player;
+    private TileMap tileMap;
     private float gameTime = 0f;
 
     public GameScreen() {
@@ -20,10 +21,13 @@ public class GameScreen implements Screen {
         font.setColor(Color.WHITE);
         font.getData().setScale(1.2f);
 
-        // Create player at center of screen
+        // Create tile map first
+        tileMap = new TileMap();
+
+        // Create player at center of screen, above ground
         float playerX = Gdx.graphics.getWidth() / 2f - 32f; // Adjusted for larger size
-        float playerY = 100f;
-        player = new Player(playerX, playerY);
+        float playerY = 200f; // Start above ground
+        player = new Player(playerX, playerY, tileMap);
     }
 
     @Override
@@ -43,6 +47,9 @@ public class GameScreen implements Screen {
 
         // Begin rendering
         batch.begin();
+
+        // Render tile map first (background)
+        tileMap.render(batch);
 
         // Render player
         player.render(batch);
