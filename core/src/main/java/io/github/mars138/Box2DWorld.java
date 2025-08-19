@@ -25,10 +25,19 @@ public class Box2DWorld implements Disposable {
 		}
 		tileBodies.clear();
 
+		// Merge contiguous solid tiles horizontally per row to avoid internal seams
 		for (int y = 0; y < mapData.length; y++) {
-			for (int x = 0; x < mapData[y].length; x++) {
+			int x = 0;
+			while (x < mapData[y].length) {
 				if (mapData[y][x] == 1) {
-					createTileBody(x, y, tileSize, mapData.length);
+					int startX = x;
+					while (x < mapData[y].length && mapData[y][x] == 1) {
+						x++;
+					}
+					int endXExclusive = x; // first non-solid index
+					createTileRunBody(startX, endXExclusive, y, tileSize, mapData.length);
+				} else {
+					x++;
 				}
 			}
 		}
@@ -58,6 +67,31 @@ public class Box2DWorld implements Disposable {
 		tileBodies.add(body);
 	}
 
+	private void createTileRunBody(int startTileX, int endTileXExclusive, int tileY, int tileSize, int mapHeight) {
+		int tilesWide = endTileXExclusive - startTileX;
+		float widthPixels = tilesWide * tileSize;
+		float heightPixels = tileSize;
+
+		float centerX = (startTileX * tileSize + widthPixels / 2f) / PIXELS_PER_METER;
+		float centerY = ((mapHeight - 1 - tileY) * tileSize + heightPixels / 2f) / PIXELS_PER_METER;
+
+		BodyDef bodyDef = new BodyDef();
+		bodyDef.type = BodyDef.BodyType.StaticBody;
+		bodyDef.position.set(centerX, centerY);
+		Body body = world.createBody(bodyDef);
+
+		PolygonShape shape = new PolygonShape();
+		shape.setAsBox((widthPixels / 2f) / PIXELS_PER_METER, (heightPixels / 2f) / PIXELS_PER_METER);
+
+		FixtureDef fixtureDef = new FixtureDef();
+		fixtureDef.shape = shape;
+		fixtureDef.friction = 0.0f;
+		fixtureDef.restitution = 0.0f;
+		body.createFixture(fixtureDef);
+		shape.dispose();
+		tileBodies.add(body);
+	}
+
 	public Body createPlayerBody(float pixelX, float pixelY, float width, float height) {
 		float worldX = (pixelX + width / 2f) / PIXELS_PER_METER;
 		float worldY = (pixelY + height / 2f) / PIXELS_PER_METER;
@@ -66,20 +100,26 @@ public class Box2DWorld implements Disposable {
 		bodyDef.type = BodyDef.BodyType.DynamicBody;
 		bodyDef.position.set(worldX, worldY);
 		bodyDef.fixedRotation = true;
+		bodyDef.allowSleep = false;
 		playerBody = world.createBody(bodyDef);
 
 		PolygonShape playerShape = new PolygonShape();
-		float halfWidth = (width / 2f) / PIXELS_PER_METER;
-		float halfHeight = (height / 2f) / PIXELS_PER_METER;
+		float halfWidth = (width * 0.45f) / PIXELS_PER_METER;   // slightly narrower to avoid snagging on edges
+		float halfHeight = (height * 0.48f) / PIXELS_PER_METER; // slightly shorter to reduce corner catching
 		playerShape.setAsBox(halfWidth, halfHeight);
 
 		FixtureDef fixtureDef = new FixtureDef();
 		fixtureDef.shape = playerShape;
-		fixtureDef.friction = 0.3f;
+		fixtureDef.friction = 0.0f;
 		fixtureDef.restitution = 0.0f;
 		fixtureDef.density = 1.0f;
 		playerBody.createFixture(fixtureDef);
 		playerShape.dispose();
+
+		// Improve collision handling across tile seams
+		playerBody.setBullet(true);
+
+		playerBody.setLinearDamping(0f);
 		return playerBody;
 	}
 
@@ -120,6 +160,7 @@ public class Box2DWorld implements Disposable {
 	public void setPlayerVelocity(float velocityX, float velocityY) {
 		if (playerBody != null) {
 			playerBody.setLinearVelocity(velocityX / PIXELS_PER_METER, velocityY / PIXELS_PER_METER);
+			playerBody.setAwake(true);
 		}
 	}
 
