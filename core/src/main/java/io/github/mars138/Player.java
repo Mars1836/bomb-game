@@ -84,7 +84,6 @@ public class Player {
 			}
 			Vector2 currVel = tileMap.getBox2DWorld().getPlayerVelocity();
 			tileMap.getBox2DWorld().setPlayerVelocity(xVel, currVel.y);
-			tileMap.getBox2DWorld().update(deltaTime);
 			Vector2 boxPos = tileMap.getBox2DWorld().getPlayerPosition();
 			Vector2 boxVel = tileMap.getBox2DWorld().getPlayerVelocity();
 			position.set(boxPos.x - bounds.width / 2f, boxPos.y - bounds.height / 2f);
@@ -109,6 +108,19 @@ public class Player {
 		}
 		if (position.x < 0) position.x = 0;
 		if (position.x > Gdx.graphics.getWidth() - bounds.width) position.x = Gdx.graphics.getWidth() - bounds.width;
+	}
+
+	public void syncFromPhysics() {
+		if (tileMap == null || tileMap.getBox2DWorld() == null) return;
+		Vector2 boxPos = tileMap.getBox2DWorld().getPlayerPosition();
+		Vector2 boxVel = tileMap.getBox2DWorld().getPlayerVelocity();
+		position.set(boxPos.x - bounds.width / 2f, boxPos.y - bounds.height / 2f);
+		velocity.set(boxVel);
+		bounds.x = position.x;
+		bounds.y = position.y;
+		boolean wasGround = isOnGround;
+		isOnGround = tileMap.getBox2DWorld().isPlayerOnGround();
+		if (isOnGround && !wasGround) { canJump = true; }
 	}
 
 	private void updateAnimation(float deltaTime) {

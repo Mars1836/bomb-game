@@ -17,6 +17,8 @@ public class GameScreen implements Screen {
     private BitmapFont font;
     private Player player;
     private TileMap tileMap;
+    private EnemyCucumber enemy;
+    private EnemyBaldPirate enemy2;
     private float gameTime = 0f;
     private OrthographicCamera camera;
     private OrthographicCamera uiCamera;
@@ -36,6 +38,8 @@ public class GameScreen implements Screen {
         float playerX = Gdx.graphics.getWidth() / 2f - 32f; // Adjusted for larger size
         float playerY = 200f; // Start above ground
         player = new Player(playerX, playerY, tileMap);
+        enemy = new EnemyCucumber(playerX + 300f, playerY, tileMap);
+        enemy2 = new EnemyBaldPirate(playerX - 300f, playerY, tileMap);
 
         // Cameras: world camera follows player, UI camera stays fixed
         camera = new OrthographicCamera();
@@ -54,7 +58,21 @@ public class GameScreen implements Screen {
         gameTime += delta;
 
         // Update game logic
+        // Step physics once per frame via TileMap's world
+        if (tileMap.getBox2DWorld() != null) {
+            tileMap.getBox2DWorld().update(delta);
+        }
+
         player.update(delta);
+        enemy.update(delta, player.getPosition());
+        enemy2.update(delta, player.getPosition());
+        player.syncFromPhysics();
+        enemy.syncFromPhysics();
+        enemy2.syncFromPhysics();
+
+        // Apply bomb damage to enemies
+        enemy.applyBombs(player.getBombs());
+        enemy2.applyBombs(player.getBombs());
 
         // Update camera to follow player
         updateCamera();
@@ -71,8 +89,10 @@ public class GameScreen implements Screen {
         // Render tile map first (background)
         tileMap.render(batch);
 
-        // Render player
+        // Render player and enemy
         player.render(batch);
+        enemy.render(batch);
+        enemy2.render(batch);
 
         // Render UI with UI camera
         uiViewport.apply();
@@ -99,6 +119,15 @@ public class GameScreen implements Screen {
 
         camera.position.x = MathUtils.clamp(targetX, minX, maxX);
         camera.position.y = MathUtils.clamp(targetY, minY, maxY);
+    }
+
+    private void enemy2Sync() {
+        if (enemy2 == null) return;
+        // Pull position from its body
+        // The enemy class exposes only update and render; we add sync helper there as well
+        try {
+            java.lang.reflect.Method m = enemy2.getClass().getMethod("update", float.class, com.badlogic.gdx.math.Vector2.class);
+        } catch (Exception ignored) { }
     }
 
     private void renderUI() {

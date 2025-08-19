@@ -12,6 +12,12 @@ public class Box2DWorld implements Disposable {
 	private Body playerBody;
 	private int groundContacts = 0;
 
+	// Collision filtering categories
+	private static final short CATEGORY_TILE = 0x0001;
+	private static final short CATEGORY_PLAYER = 0x0002;
+	private static final short CATEGORY_ENEMY = 0x0004;
+	private static final short CATEGORY_FOOT = 0x0008;
+
 	// Box2D uses meters, so we need to convert from pixels
 	private static final float PIXELS_PER_METER = 64f; // 64 pixels = 1 meter
 
@@ -69,6 +75,7 @@ public class Box2DWorld implements Disposable {
 		fixtureDef.shape = tileShape;
 		fixtureDef.friction = 0.0f;
 		fixtureDef.restitution = 0.0f;
+		filterSet(fixtureDef.filter, CATEGORY_TILE, (short)(CATEGORY_PLAYER | CATEGORY_ENEMY | CATEGORY_FOOT));
 		body.createFixture(fixtureDef);
 		tileShape.dispose();
 		tileBodies.add(body);
@@ -120,6 +127,8 @@ public class Box2DWorld implements Disposable {
 		fixtureDef.friction = 0.0f;
 		fixtureDef.restitution = 0.0f;
 		fixtureDef.density = 1.0f;
+		// Player collides with tiles only; overlaps with enemies/other players
+		filterSet(fixtureDef.filter, CATEGORY_PLAYER, CATEGORY_TILE);
 		playerBody.createFixture(fixtureDef);
 		playerShape.dispose();
 
@@ -131,6 +140,7 @@ public class Box2DWorld implements Disposable {
 		FixtureDef footFixtureDef = new FixtureDef();
 		footFixtureDef.shape = footShape;
 		footFixtureDef.isSensor = true;
+		filterSet(footFixtureDef.filter, CATEGORY_FOOT, CATEGORY_TILE);
 		Fixture foot = playerBody.createFixture(footFixtureDef);
 		foot.setUserData("FOOT");
 		footShape.dispose();
@@ -140,6 +150,42 @@ public class Box2DWorld implements Disposable {
 
 		playerBody.setLinearDamping(0f);
 		return playerBody;
+	}
+
+	public Body createDynamicBody(float pixelX, float pixelY, float width, float height) {
+		float worldX = (pixelX + width / 2f) / PIXELS_PER_METER;
+		float worldY = (pixelY + height / 2f) / PIXELS_PER_METER;
+
+		BodyDef bodyDef = new BodyDef();
+		bodyDef.type = BodyDef.BodyType.DynamicBody;
+		bodyDef.position.set(worldX, worldY);
+		bodyDef.fixedRotation = true;
+		bodyDef.allowSleep = false;
+		Body body = world.createBody(bodyDef);
+
+		PolygonShape shape = new PolygonShape();
+		float halfWidth = (width * 0.45f) / PIXELS_PER_METER;
+		float halfHeight = (height * 0.48f) / PIXELS_PER_METER;
+		shape.setAsBox(halfWidth, halfHeight);
+
+		FixtureDef fixtureDef = new FixtureDef();
+		fixtureDef.shape = shape;
+		fixtureDef.friction = 0.0f;
+		fixtureDef.restitution = 0.0f;
+		fixtureDef.density = 1.0f;
+		// Enemies collide with tiles only; overlap with player and other enemies
+		filterSet(fixtureDef.filter, CATEGORY_ENEMY, CATEGORY_TILE);
+		body.createFixture(fixtureDef);
+		shape.dispose();
+
+		body.setBullet(true);
+		body.setLinearDamping(0f);
+		return body;
+	}
+
+	private void filterSet(Filter filter, short categoryBits, short maskBits) {
+		filter.categoryBits = categoryBits;
+		filter.maskBits = maskBits;
 	}
 
 	public void update(float deltaTime) {

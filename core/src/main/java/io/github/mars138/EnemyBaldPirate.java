@@ -1,0 +1,89 @@
+package io.github.mars138;
+
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.physics.box2d.Body;
+
+public class EnemyBaldPirate {
+	private final TileMap tileMap;
+	private final EnemyAnimationManager animationManager;
+	private final Rectangle bounds;
+	private final Vector2 position = new Vector2();
+	private Body body;
+	private boolean facingRight = true;
+	private float speed = 110f;
+	private int health = 100;
+	private boolean dead = false;
+	private java.util.Set<Bomb> damagedBy = new java.util.HashSet<>();
+
+	public enum State { IDLE, RUN, JUMP, FALL, HIT, DEAD }
+	private State state = State.IDLE;
+
+	public EnemyBaldPirate(float x, float y, TileMap tileMap) {
+		this.tileMap = tileMap;
+		this.bounds = new Rectangle(x, y, 64, 64);
+		this.animationManager = new EnemyAnimationManager("Pirate Bomb/Sprites/2-Enemy-Bald Pirate");
+		if (tileMap.getBox2DWorld() != null) {
+			this.body = tileMap.getBox2DWorld().createDynamicBody(x, y, bounds.width, bounds.height);
+		}
+		this.position.set(x, y);
+	}
+
+	public void update(float delta, Vector2 playerPos) {
+		if (dead) return;
+		float dir = Math.signum(playerPos.x - (position.x + bounds.width / 2f));
+		float xVel = dir * speed;
+		if (dir < 0) facingRight = false; else if (dir > 0) facingRight = true;
+		if (body != null) {
+			body.setLinearVelocity(xVel / 64f, body.getLinearVelocity().y);
+		}
+	}
+
+	public void syncFromPhysics() {
+		if (body != null) {
+			Vector2 worldPos = body.getPosition();
+			position.set(worldPos.x * 64f - bounds.width / 2f, worldPos.y * 64f - bounds.height / 2f);
+		}
+	}
+
+	public void render(SpriteBatch batch) {
+		if (dead) return;
+		TextureRegion frame = animationManager.getCurrentFrame();
+		if (frame != null) {
+			batch.draw(frame, facingRight ? position.x : position.x + bounds.width, position.y, facingRight ? bounds.width : -bounds.width, bounds.height);
+		}
+	}
+
+	public Rectangle getBounds() { return bounds; }
+	public Vector2 getPosition() { return position; }
+
+	public void applyBombs(java.util.List<Bomb> bombs) {
+		if (dead) return;
+		for (Bomb b : bombs) {
+			if (b.getCurrentState() == Bomb.BombState.EXPLODING) {
+				if (!damagedBy.contains(b) && b.isPlayerInExplosionRange(position, bounds.width, bounds.height)) {
+					takeDamage(20);
+					damagedBy.add(b);
+				}
+			}
+			if (b.isExploded()) {
+				damagedBy.remove(b);
+			}
+		}
+	}
+
+	private void takeDamage(int dmg) {
+		health = Math.max(0, health - dmg);
+		if (health == 0) {
+			dead = true;
+			if (body != null) {
+				body.getWorld().destroyBody(body);
+				body = null;
+			}
+		}
+	}
+}
+
+
