@@ -1,18 +1,18 @@
 package io.github.mars138;
 
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.Gdx; // Global access to LibGDX environment (graphics, input, etc.)
+import com.badlogic.gdx.Screen; // A screen is a self-contained section with its own render/update loop
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.OrthographicCamera;
-import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.OrthographicCamera; // 2D camera for world and UI
+import com.badlogic.gdx.graphics.g2d.SpriteBatch; // Efficient sprite/text rendering
+import com.badlogic.gdx.graphics.g2d.BitmapFont; // Bitmap font for HUD text
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.utils.ScreenUtils;
-import com.badlogic.gdx.math.MathUtils;
-import com.badlogic.gdx.utils.viewport.ScreenViewport;
+import com.badlogic.gdx.utils.ScreenUtils; // Helpers to clear screen, etc.
+import com.badlogic.gdx.math.MathUtils; // Clamp used for camera bounds
+import com.badlogic.gdx.utils.viewport.ScreenViewport; // Viewport to handle resize and camera projection
 import com.badlogic.gdx.utils.viewport.Viewport;
 
-public class GameScreen implements Screen {
+public class GameScreen implements Screen { // Main gameplay screen controlling update/render order
     private SpriteBatch batch;
     private BitmapFont font;
     private Player player;
@@ -26,15 +26,17 @@ public class GameScreen implements Screen {
     private Viewport uiViewport;
 
     public GameScreen() {
+        // Create render tools
         batch = new SpriteBatch();
         font = new BitmapFont();
         font.setColor(Color.WHITE);
         font.getData().setScale(1.2f);
 
-        // Create tile map first
+        // Create world first (tile map also builds Box2D world for collisions)
         tileMap = new TileMap();
 
-        // Create player at center of screen, above ground
+        // Spawn entities
+        // Player starts near center with a slight elevation above ground
         float playerX = Gdx.graphics.getWidth() / 2f - 32f; // Adjusted for larger size
         float playerY = 200f; // Start above ground
         player = new Player(playerX, playerY, tileMap);
@@ -55,17 +57,20 @@ public class GameScreen implements Screen {
 
     @Override
     public void render(float delta) {
+        // Accumulate total elapsed time in this screen
         gameTime += delta;
 
         // Update game logic
         // Step physics once per frame via TileMap's world
-        if (tileMap.getBox2DWorld() != null) {
+        if (tileMap.getBox2DWorld() != null) { // guard if world failed to init
             tileMap.getBox2DWorld().update(delta);
         }
 
+        // Update entities' input/AI and internal state
         player.update(delta);
         enemy.update(delta, player.getPosition());
         enemy2.update(delta, player.getPosition());
+        // Pull render positions from physics bodies (Box2D uses meters; we convert to pixels)
         player.syncFromPhysics();
         enemy.syncFromPhysics();
         enemy2.syncFromPhysics();
@@ -80,7 +85,7 @@ public class GameScreen implements Screen {
         // Clear screen
         ScreenUtils.clear(0.1f, 0.1f, 0.2f, 1f);
 
-        // Begin rendering
+        // Begin rendering world with world camera
         worldViewport.apply();
         camera.update();
         batch.setProjectionMatrix(camera.combined);
@@ -94,7 +99,7 @@ public class GameScreen implements Screen {
         enemy.render(batch);
         enemy2.render(batch);
 
-        // Render UI with UI camera
+        // Switch to UI camera and render HUD
         uiViewport.apply();
         batch.setProjectionMatrix(uiCamera.combined);
         renderUI();
@@ -102,16 +107,19 @@ public class GameScreen implements Screen {
         batch.end();
     }
 
-    private void updateCamera() {
+    private void updateCamera() { // Follow player while clamping inside map bounds
         float viewportWidth = worldViewport.getWorldWidth();
         float viewportHeight = worldViewport.getWorldHeight();
 
+        // Focus camera on player's center
         float targetX = player.getPosition().x + player.getBounds().width / 2f;
         float targetY = player.getPosition().y + player.getBounds().height / 2f;
 
+        // Compute map extents in pixels
         float mapWidthPx = tileMap.getMapWidth() * tileMap.getTileSize();
         float mapHeightPx = tileMap.getMapHeight() * tileMap.getTileSize();
 
+        // Keep camera inside map by clamping its center
         float minX = viewportWidth / 2f;
         float maxX = Math.max(minX, mapWidthPx - viewportWidth / 2f);
         float minY = viewportHeight / 2f;
@@ -130,7 +138,7 @@ public class GameScreen implements Screen {
         } catch (Exception ignored) { }
     }
 
-    private void renderUI() {
+    private void renderUI() { // Draw HUD text with the UI camera
         // Player info
         font.setColor(Color.WHITE);
         font.draw(batch, "Player Position: (" + (int)player.getPosition().x + ", " + (int)player.getPosition().y + ")", 10, Gdx.graphics.getHeight() - 20);
