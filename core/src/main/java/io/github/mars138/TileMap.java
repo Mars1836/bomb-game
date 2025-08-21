@@ -104,17 +104,17 @@ public class TileMap implements Disposable {
 			MAP_HEIGHT = tiledMap.getProperties().get("height", Integer.class);
 			int originalTileSize = tiledMap.getProperties().get("tilewidth", Integer.class);
 
-			// For map3.tmx (16x16), scale up to match game objects (32x32)
+			// Apply much smaller scale to make map appear smaller
+			float scale;
 			if (originalTileSize == 16) {
-				float scale = 2.0f; // Scale 16x16 to 32x32
-				TILE_SIZE = 32;
-				mapRenderer = new OrthogonalTiledMapRenderer(tiledMap, scale);
-				System.out.println("Map3 scaled: " + originalTileSize + "px -> " + TILE_SIZE + "px (scale: " + scale + ")");
+				scale = 1.0f; // Scale 16x16 to 16x16 (keep original)
+				TILE_SIZE = 16;
 			} else {
-				TILE_SIZE = originalTileSize;
-				mapRenderer = new OrthogonalTiledMapRenderer(tiledMap);
-				System.out.println("Map tile size: " + TILE_SIZE + "px (no scaling)");
+				scale = 0.5f; // Scale down 32x32 to 16x16
+				TILE_SIZE = 16;
 			}
+			mapRenderer = new OrthogonalTiledMapRenderer(tiledMap, scale);
+			System.out.println("Map scaled: " + originalTileSize + "px -> " + TILE_SIZE + "px (scale: " + scale + ")");
 
 			// Check for layer offset and warn
 			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
