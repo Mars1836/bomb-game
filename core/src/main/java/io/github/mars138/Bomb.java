@@ -23,7 +23,7 @@ public class Bomb implements Disposable {
     private boolean exploded = false;
 
     // Explosion properties
-    private static final float EXPLOSION_RADIUS = 64f; // Damage radius matches visual size (128/2 = 64)
+    private static final float EXPLOSION_RADIUS = 96f; // Larger damage radius
     private static final float EXPLOSION_SIZE = 128f; // Visual size of explosion animation
     private boolean hasExploded = false; // Track if explosion has already happened
 
