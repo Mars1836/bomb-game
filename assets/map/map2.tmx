@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="32" tileheight="32" infinite="0" nextlayerid="2" nextobjectid="1">
+ <tileset firstgid="1" name="set" tilewidth="32" tileheight="32" tilecount="5" columns="5">
+  <image source="../Pirate Bomb/Sprites/8-Tile-Sets/set.png" width="190" height="48"/>
+ </tileset>
+ <tileset firstgid="6" name="Barrel" tilewidth="42" tileheight="44" tilecount="1" columns="0">
+  <grid orientation="orthogonal" width="1" height="1"/>
+  <tile id="0">
+   <image source="../Pirate Bomb/Sprites/7-Objects/12-Other Objects/Barrel.png" width="42" height="44"/>
+  </tile>
+ </tileset>
+ <tileset firstgid="7" name="Blue Bottle" tilewidth="16" tileheight="21" tilecount="1" columns="0">
+  <grid orientation="orthogonal" width="1" height="1"/>
+  <tile id="0">
+   <image source="../Pirate Bomb/Sprites/7-Objects/12-Other Objects/Blue Bottle.png" width="16" height="21"/>
+  </tile>
+ </tileset>
+ <tileset firstgid="8" name="Chair" tilewidth="32" tileheight="56" tilecount="1" columns="0">
+  <grid orientation="orthogonal" width="1" height="1"/>
+  <tile id="0">
+   <image source="../Pirate Bomb/Sprites/7-Objects/12-Other Objects/Chair.png" width="32" height="56"/>
+  </tile>
+ </tileset>
+ <tileset firstgid="9" name="Green Bottle" tilewidth="14" tileheight="24" tilecount="1" columns="0">
+  <grid orientation="orthogonal" width="1" height="1"/>
+  <tile id="0">
+   <image source="../Pirate Bomb/Sprites/7-Objects/12-Other Objects/Green Bottle.png" width="14" height="24"/>
+  </tile>
+ </tileset>
+ <tileset firstgid="10" name="Red Bottle" tilewidth="16" tileheight="31" tilecount="1" columns="0">
+  <grid orientation="orthogonal" width="1" height="1"/>
+  <tile id="0">
+   <image source="../Pirate Bomb/Sprites/7-Objects/12-Other Objects/Red Bottle.png" width="16" height="31"/>
+  </tile>
+ </tileset>
+ <tileset firstgid="11" name="Skull" tilewidth="19" tileheight="14" tilecount="1" columns="0">
+  <grid orientation="orthogonal" width="1" height="1"/>
+  <tile id="0">
+   <image source="../Pirate Bomb/Sprites/7-Objects/12-Other Objects/Skull.png" width="19" height="14"/>
+  </tile>
+ </tileset>
+ <tileset firstgid="12" name="Table" tilewidth="80" tileheight="32" tilecount="1" columns="0">
+  <grid orientation="orthogonal" width="1" height="1"/>
+  <tile id="0">
+   <image source="../Pirate Bomb/Sprites/7-Objects/12-Other Objects/Table.png" width="80" height="32"/>
+  </tile>
+ </tileset>
+ <tileset firstgid="13" name="Windows" tilewidth="58" tileheight="61" tilecount="1" columns="0">
+  <grid orientation="orthogonal" width="1" height="1"/>
+  <tile id="0">
+   <image source="../Pirate Bomb/Sprites/7-Objects/12-Other Objects/Windows.png" width="58" height="61"/>
+  </tile>
+ </tileset>
+ <tileset firstgid="14" name="barrier" tilewidth="63" tileheight="15" tilecount="1" columns="0">
+  <grid orientation="orthogonal" width="1" height="1"/>
+  <tile id="0">
+   <image source="../Pirate Bomb/Sprites/8-Tile-Sets/barrier.png" width="63" height="15"/>
+  </tile>
+ </tileset>
+ <layer id="1" name="Tile Layer 1" width="30" height="20" offsetx="109" offsety="-31">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,14,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,10,0,0,0,10,0,7,0,0,0,0,0,14,0,0,0,0,0,11,0,0,0,0,0,0,0,
+1,2,3,4,5,2,1,2,1,2,3,4,5,14,0,0,0,0,0,0,0,0,12,0,0,0,0,0,0,0,
+1,2,3,4,5,2,1,2,1,2,3,4,5,1,2,0,0,0,0,1,2,1,2,3,4,5,0,0,0,0,
+1,2,3,4,5,2,1,2,1,2,3,4,5,1,2,0,0,0,0,1,2,1,2,3,4,5,0,0,0,0
+</data>
+ </layer>
+</map>

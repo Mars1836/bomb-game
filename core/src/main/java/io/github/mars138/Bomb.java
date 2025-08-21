@@ -14,7 +14,7 @@ public class Bomb implements Disposable {
         // Position and bounds
     private Vector2 position;
     private Rectangle bounds;
-    private static final float BOMB_SIZE = 80f; // Increased from 64f to 80f for bigger bomb
+    private static final float BOMB_SIZE = 48f; // Smaller bomb size
 
     // Bomb states
     private BombState currentState = BombState.ON; // Start directly in ON state
@@ -23,7 +23,8 @@ public class Bomb implements Disposable {
     private boolean exploded = false;
 
     // Explosion properties
-    private static final float EXPLOSION_RADIUS = 120f; // Explosion damage radius
+    private static final float EXPLOSION_RADIUS = 64f; // Damage radius matches visual size (128/2 = 64)
+    private static final float EXPLOSION_SIZE = 128f; // Visual size of explosion animation
     private boolean hasExploded = false; // Track if explosion has already happened
 
     // Animations
@@ -63,7 +64,7 @@ public class Bomb implements Disposable {
     private void loadAnimations() {
         try {
             // Load bomb on animation (active bomb) - start directly in ON state
-            bombOnAnimation = loadAnimation("Pirate Bomb/Sprites/7-Objects/1-BOMB/2-Bomb On/", 10);
+            bombOnAnimation = loadAnimation("Pirate Bomb/Sprites/7-Objects/1-BOMB/2-Bomb On2/", 10);
 
             // Load explosion animation
             explosionAnimation = loadAnimation("Pirate Bomb/Sprites/7-Objects/1-BOMB/3-Explotion/", 9);
@@ -160,7 +161,14 @@ public class Bomb implements Disposable {
         }
 
         if (currentFrame != null) {
-            batch.draw(currentFrame, position.x, position.y, BOMB_SIZE, BOMB_SIZE);
+            if (currentState == BombState.EXPLODING) {
+                // Center the explosion around the bomb position
+                float explosionX = position.x - (EXPLOSION_SIZE - BOMB_SIZE) / 2f;
+                float explosionY = position.y - (EXPLOSION_SIZE - BOMB_SIZE) / 2f;
+                batch.draw(currentFrame, explosionX, explosionY, EXPLOSION_SIZE, EXPLOSION_SIZE);
+            } else {
+                batch.draw(currentFrame, position.x, position.y, BOMB_SIZE, BOMB_SIZE);
+            }
         }
     }
 

@@ -169,8 +169,8 @@ public class Player {
 			centerX = position.x + bounds.width / 2f;
 			centerY = position.y + bounds.height / 2f;
 		}
-		float bombX = centerX - 40f; // Bomb is 80x80 so offset by half
-		float bombY = centerY - bounds.height / 2f; // at feet level
+		float bombX = centerX - 24f; // Bomb is 48x48 so offset by half
+		float bombY = centerY - bounds.height / 2f - 20f; // slightly lower than feet level
 		Bomb bomb = new Bomb(bombX, bombY, this, tileMap != null ? tileMap.getBox2DWorld() : null, velX, velY);
 		bombs.add(bomb);
 	}

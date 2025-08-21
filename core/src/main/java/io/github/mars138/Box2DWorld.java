@@ -25,7 +25,7 @@ public class Box2DWorld implements Disposable {
 	public Box2DWorld() {
 		world = new World(new Vector2(0, -9.8f), true);
 		tileBodies = new ArrayList<>();
-		world.setContactListener(new ContactListener() {
+				world.setContactListener(new ContactListener() {
 			@Override public void beginContact(Contact contact) { handleContactDelta(contact, +1); }
 			@Override public void endContact(Contact contact) { handleContactDelta(contact, -1); }
 			@Override public void preSolve(Contact contact, Manifold oldManifold) { }
@@ -33,7 +33,7 @@ public class Box2DWorld implements Disposable {
 		});
 	}
 
-	public void createTileBodies(int[][] mapData, int tileSize) {
+		public void createTileBodies(int[][] mapData, int tileSize) {
 		for (Body body : tileBodies) {
 			world.destroyBody(body);
 		}
@@ -76,13 +76,13 @@ public class Box2DWorld implements Disposable {
 		fixtureDef.shape = tileShape;
 		fixtureDef.friction = 0.0f;
 		fixtureDef.restitution = 0.0f;
-		filterSet(fixtureDef.filter, CATEGORY_TILE, (short)(CATEGORY_PLAYER | CATEGORY_ENEMY | CATEGORY_FOOT));
+		filterSet(fixtureDef.filter, CATEGORY_TILE, (short)(CATEGORY_PLAYER | CATEGORY_ENEMY | CATEGORY_FOOT | CATEGORY_BOMB));
 		body.createFixture(fixtureDef);
 		tileShape.dispose();
 		tileBodies.add(body);
 	}
 
-	private void createTileRunBody(int startTileX, int endTileXExclusive, int tileY, int tileSize, int mapHeight) {
+		private void createTileRunBody(int startTileX, int endTileXExclusive, int tileY, int tileSize, int mapHeight) {
 		int tilesWide = endTileXExclusive - startTileX;
 		float widthPixels = tilesWide * tileSize;
 		float heightPixels = tileSize;
@@ -98,10 +98,12 @@ public class Box2DWorld implements Disposable {
 		PolygonShape shape = new PolygonShape();
 		shape.setAsBox((widthPixels / 2f) / PIXELS_PER_METER, (heightPixels / 2f) / PIXELS_PER_METER);
 
-		FixtureDef fixtureDef = new FixtureDef();
+				FixtureDef fixtureDef = new FixtureDef();
 		fixtureDef.shape = shape;
 		fixtureDef.friction = 0.0f;
 		fixtureDef.restitution = 0.0f;
+		filterSet(fixtureDef.filter, CATEGORY_TILE, (short)(CATEGORY_PLAYER | CATEGORY_ENEMY | CATEGORY_FOOT | CATEGORY_BOMB));
+
 		body.createFixture(fixtureDef);
 		shape.dispose();
 		tileBodies.add(body);
@@ -195,8 +197,11 @@ public class Box2DWorld implements Disposable {
 		Body body = world.createBody(bodyDef);
 
 		PolygonShape shape = new PolygonShape();
-		float half = (sizePixels / 2f) / PIXELS_PER_METER;
-		shape.setAsBox(half, half);
+		float halfWidth = (sizePixels / 2f) / PIXELS_PER_METER;
+		float halfHeight = (sizePixels * 0.4f) / PIXELS_PER_METER; // Make collision box shorter
+		// Offset the collision box down a bit to match visual
+		Vector2 center = new Vector2(0, -halfHeight * 0.3f);
+		shape.setAsBox(halfWidth, halfHeight, center, 0);
 
 		FixtureDef fixtureDef = new FixtureDef();
 		fixtureDef.shape = shape;
@@ -262,6 +267,8 @@ public class Box2DWorld implements Disposable {
 			playerBody.applyLinearImpulse(impulse, playerBody.getWorldCenter(), true);
 		}
 	}
+
+
 
 	private void handleContactDelta(Contact contact, int delta) {
 		Fixture a = contact.getFixtureA();

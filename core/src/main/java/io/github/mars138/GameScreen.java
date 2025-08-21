@@ -33,7 +33,14 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         font.getData().setScale(1.2f);
 
         // Create world first (tile map also builds Box2D world for collisions)
-        tileMap = new TileMap();
+        // Use TMX map if available, fallback to hardcoded map
+        try {
+            tileMap = new TileMap("map/map3.tmx");
+            System.out.println("Successfully loaded TMX map: map3.tmx");
+        } catch (Exception e) {
+            System.out.println("Failed to load TMX map, using fallback hardcoded map");
+            tileMap = new TileMap();
+        }
 
         // Spawn entities
         // Player starts near center with a slight elevation above ground
@@ -89,6 +96,10 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         worldViewport.apply();
         camera.update();
         batch.setProjectionMatrix(camera.combined);
+
+        // Set camera view for TMX renderer if using TMX map
+        tileMap.setView(camera);
+
         batch.begin();
 
         // Render tile map first (background)
@@ -145,25 +156,48 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         font.draw(batch, "Player State: " + player.getCurrentState(), 10, Gdx.graphics.getHeight() - 40);
         font.draw(batch, "Health: " + player.getHealth() + "/" + player.getMaxHealth(), 10, Gdx.graphics.getHeight() - 60);
 
+                // Debug: Show tile coordinates and ID at player position
+        if (tileMap.isUsingTmxMap()) {
+            float playerCenterX = player.getPosition().x + 16; // Player center X
+            float playerCenterY = player.getPosition().y + 16; // Player center Y
+            int tileX = (int)(playerCenterX / tileMap.getTileSize());
+            int tileY = (int)(playerCenterY / tileMap.getTileSize());
+            int tileId = tileMap.getTileIdAtPixel(playerCenterX, playerCenterY);
+
+            font.setColor(Color.YELLOW);
+            font.draw(batch, "Player Center: (" + (int)playerCenterX + ", " + (int)playerCenterY + ")", 10, Gdx.graphics.getHeight() - 80);
+            font.draw(batch, "Tile Coord: (" + tileX + ", " + tileY + ") | ID: " + tileId, 10, Gdx.graphics.getHeight() - 100);
+
+            // Show layer offset info
+            font.setColor(Color.CYAN);
+            font.draw(batch, "Map Offset: " + tileMap.getLayerOffset(), 10, Gdx.graphics.getHeight() - 120);
+
+                        // Show if current tile is solid
+            boolean isSolid = tileMap.isSolidAtPixel(playerCenterX, playerCenterY);
+            font.setColor(isSolid ? Color.RED : Color.GREEN);
+            font.draw(batch, "Tile is: " + (isSolid ? "SOLID" : "NON-SOLID"), 10, Gdx.graphics.getHeight() - 140);
+            font.setColor(Color.WHITE);
+        }
+
         // Show bomb info
         font.setColor(Color.ORANGE);
-        font.draw(batch, "Bombs: Unlimited", 10, Gdx.graphics.getHeight() - 80);
+        font.draw(batch, "Bombs: Unlimited", 10, Gdx.graphics.getHeight() - 160);
 
         // Show bomb cooldown
         if (player.getBombCooldown() > 0) {
             font.setColor(Color.RED);
-            font.draw(batch, "Bomb Cooldown: " + String.format("%.1f", player.getBombCooldown()) + "s", 10, Gdx.graphics.getHeight() - 100);
+            font.draw(batch, "Bomb Cooldown: " + String.format("%.1f", player.getBombCooldown()) + "s", 10, Gdx.graphics.getHeight() - 180);
             font.setColor(Color.WHITE);
         }
 
         // Show hit/dead status
         if (player.getCurrentState() == Player.PlayerState.HIT) {
             font.setColor(Color.RED);
-            font.draw(batch, "HIT! -20 HP", 10, Gdx.graphics.getHeight() - 120);
+            font.draw(batch, "HIT! -20 HP", 10, Gdx.graphics.getHeight() - 180);
             font.setColor(Color.WHITE);
         } else if (player.getCurrentState() == Player.PlayerState.DEAD) {
             font.setColor(Color.DARK_GRAY);
-            font.draw(batch, "DEAD! Game Over", 10, Gdx.graphics.getHeight() - 120);
+            font.draw(batch, "DEAD! Game Over", 10, Gdx.graphics.getHeight() - 180);
             font.setColor(Color.WHITE);
         }
 
@@ -227,6 +261,9 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     public void dispose() {
         batch.dispose();
         font.dispose();
+        if (tileMap != null) {
+            tileMap.dispose();
+        }
         if (player != null) {
             // The player will dispose its animation manager
         }

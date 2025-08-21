@@ -5,19 +5,36 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.maps.tiled.TiledMap;
+import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
+import com.badlogic.gdx.maps.tiled.TmxMapLoader;
+import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
+import com.badlogic.gdx.utils.Disposable;
 
-public class TileMap {
-	private static final int TILE_SIZE = 64;
-	private int MAP_WIDTH = 20;
-	private int MAP_HEIGHT = 15;
+public class TileMap implements Disposable {
+	private int TILE_SIZE = 32; // Default tile size, will be updated from TMX
+	private int MAP_WIDTH = 30; // TMX map is 30x20
+	private int MAP_HEIGHT = 20;
 
 	private TextureRegion[] tileTextures;
 	private int[][] mapData;
 	private Box2DWorld box2DWorld;
 
+	// TMX map support
+	private TiledMap tiledMap;
+	private OrthogonalTiledMapRenderer mapRenderer;
+	private boolean useTmxMap = false;
+
 	public TileMap() {
 		loadTileTextures();
 		createMap();
+		box2DWorld = new Box2DWorld();
+		box2DWorld.createTileBodies(mapData, TILE_SIZE);
+	}
+
+	public TileMap(String tmxFilePath) {
+		useTmxMap = true;
+		loadTmxMap(tmxFilePath);
 		box2DWorld = new Box2DWorld();
 		box2DWorld.createTileBodies(mapData, TILE_SIZE);
 	}
@@ -77,30 +94,159 @@ public class TileMap {
 		MAP_WIDTH = map[0].length;
 	}
 
-	public void render(SpriteBatch batch) {
-		for (int y = 0; y < MAP_HEIGHT; y++) {
-			for (int x = 0; x < MAP_WIDTH; x++) {
-				int tileType = mapData[y][x];
-				if (tileType == 1) {
-					TextureRegion tileTexture = tileTextures[0];
-					if (tileTexture != null) {
-						float drawX = x * TILE_SIZE;
-						float drawY = (MAP_HEIGHT - 1 - y) * TILE_SIZE;
-						batch.draw(tileTexture, drawX, drawY, TILE_SIZE, TILE_SIZE);
+	private void loadTmxMap(String tmxFilePath) {
+						try {
+			TmxMapLoader loader = new TmxMapLoader();
+			tiledMap = loader.load(tmxFilePath);
+
+			// Extract map dimensions and tile size
+			MAP_WIDTH = tiledMap.getProperties().get("width", Integer.class);
+			MAP_HEIGHT = tiledMap.getProperties().get("height", Integer.class);
+			int originalTileSize = tiledMap.getProperties().get("tilewidth", Integer.class);
+
+			// For map3.tmx (16x16), scale up to match game objects (32x32)
+			if (originalTileSize == 16) {
+				float scale = 2.0f; // Scale 16x16 to 32x32
+				TILE_SIZE = 32;
+				mapRenderer = new OrthogonalTiledMapRenderer(tiledMap, scale);
+				System.out.println("Map3 scaled: " + originalTileSize + "px -> " + TILE_SIZE + "px (scale: " + scale + ")");
+			} else {
+				TILE_SIZE = originalTileSize;
+				mapRenderer = new OrthogonalTiledMapRenderer(tiledMap);
+				System.out.println("Map tile size: " + TILE_SIZE + "px (no scaling)");
+			}
+
+			// Check for layer offset and warn
+			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+			if (layer != null) {
+				float offsetX = layer.getOffsetX();
+				float offsetY = layer.getOffsetY();
+				if (offsetX != 0 || offsetY != 0) {
+					System.out.println("WARNING: Map layer has offset (" + offsetX + ", " + offsetY + ") - this may cause coordinate issues!");
+				}
+			}
+
+			// Convert TMX data to our internal format for collision detection
+			convertTmxToMapData();
+
+		} catch (Exception e) {
+			System.err.println("Failed to load TMX map: " + tmxFilePath);
+			e.printStackTrace();
+			// Fall back to hardcoded map
+			useTmxMap = false;
+			loadTileTextures();
+			createMap();
+		}
+	}
+
+	private void convertTmxToMapData() {
+		mapData = new int[MAP_HEIGHT][MAP_WIDTH];
+
+		// Get the first layer (assuming it's the collision layer)
+		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+
+		if (layer != null) {
+			for (int y = 0; y < MAP_HEIGHT; y++) {
+				for (int x = 0; x < MAP_WIDTH; x++) {
+					TiledMapTileLayer.Cell cell = layer.getCell(x, y);
+					if (cell != null && cell.getTile() != null) {
+												// Convert TMX tile IDs to our collision system for map2.tmx
+						int tileId = cell.getTile().getId();
+
+																		// Collision logic for map3.tmx:
+						boolean isSolid = false;
+
+						// Only set tiles and carpet tiles are solid
+						if (tileId >= 11 && tileId <= 42) {
+							// "set" tileset tiles (ID 11-42) - solid platforms
+							isSolid = true;
+						} else if (tileId >= 43 && tileId <= 46) {
+							// carpet tiles (ID 43-46) - solid platforms
+							isSolid = true;
+						}
+						// All other tiles are non-solid (can walk through):
+						// ID 1: tile-up, ID 2: barrier, ID 3: barrel, ID 4: blue bottle,
+						// ID 5: chair, ID 6: green bottle, ID 7: red bottle, ID 8: skull,
+						// ID 9: table, ID 10: windows
+						// These will be isSolid = false (default)
+						mapData[MAP_HEIGHT - 1 - y][x] = isSolid ? 1 : 0; // Flip Y coordinate
+					} else {
+						mapData[MAP_HEIGHT - 1 - y][x] = 0; // Empty tile
 					}
 				}
 			}
 		}
 	}
 
+	public void render(SpriteBatch batch) {
+		if (useTmxMap && mapRenderer != null) {
+			// End current batch to let TMX renderer handle its own rendering
+			batch.end();
+
+			// Reset layer offset to 0 to align with collision
+			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+			if (layer != null) {
+				layer.setOffsetX(0);
+				layer.setOffsetY(0);
+			}
+
+			mapRenderer.render();
+			batch.begin();
+		} else {
+			// Fallback to manual tile rendering
+			for (int y = 0; y < MAP_HEIGHT; y++) {
+				for (int x = 0; x < MAP_WIDTH; x++) {
+					int tileType = mapData[y][x];
+					if (tileType == 1) {
+						TextureRegion tileTexture = tileTextures[0];
+						if (tileTexture != null) {
+							float drawX = x * TILE_SIZE;
+							float drawY = (MAP_HEIGHT - 1 - y) * TILE_SIZE;
+							batch.draw(tileTexture, drawX, drawY, TILE_SIZE, TILE_SIZE);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	public void setView(com.badlogic.gdx.graphics.OrthographicCamera camera) {
+		if (useTmxMap && mapRenderer != null) {
+			mapRenderer.setView(camera);
+		}
+	}
+
 	// World query helpers
 	public boolean isSolidAtPixel(float pixelX, float pixelY) {
 		if (pixelX < 0 || pixelY < 0) return false;
-		int tileX = (int)(pixelX / TILE_SIZE);
-		int tileYFromBottom = (int)(pixelY / TILE_SIZE);
-		int mapY = MAP_HEIGHT - 1 - tileYFromBottom; // convert world-bottom origin to map's top-left origin
-		if (tileX < 0 || tileX >= MAP_WIDTH || mapY < 0 || mapY >= MAP_HEIGHT) return false;
-		return mapData[mapY][tileX] == 1;
+
+		if (useTmxMap && tiledMap != null) {
+			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+			if (layer != null) {
+				// Adjust for layer offset
+				float adjustedX = pixelX - layer.getOffsetX();
+				float adjustedY = pixelY - layer.getOffsetY();
+
+				int tileX = (int)(adjustedX / TILE_SIZE);
+				int tileY = (int)(adjustedY / TILE_SIZE);
+
+				// TMX uses bottom-left origin, LibGDX uses top-left
+				int tmxY = MAP_HEIGHT - 1 - tileY;
+
+				if (tileX >= 0 && tileX < MAP_WIDTH && tmxY >= 0 && tmxY < MAP_HEIGHT) {
+					return mapData[tmxY][tileX] == 1;
+				}
+			}
+		} else {
+			// Fallback for hardcoded map
+			int tileX = (int)(pixelX / TILE_SIZE);
+			int tileYFromBottom = (int)(pixelY / TILE_SIZE);
+			int mapY = MAP_HEIGHT - 1 - tileYFromBottom;
+			if (tileX >= 0 && tileX < MAP_WIDTH && mapY >= 0 && mapY < MAP_HEIGHT) {
+				return mapData[mapY][tileX] == 1;
+			}
+		}
+		return false;
 	}
 
 	// Expose Box2D world for player to use
@@ -110,4 +256,107 @@ public class TileMap {
 	public int getTileSize() { return TILE_SIZE; }
 	public int getMapWidth() { return MAP_WIDTH; }
 	public int getMapHeight() { return MAP_HEIGHT; }
+				public boolean isUsingTmxMap() { return useTmxMap; }
+
+
+	public String getLayerOffset() {
+		if (useTmxMap && tiledMap != null) {
+			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+			if (layer != null) {
+				return "(" + layer.getOffsetX() + ", " + layer.getOffsetY() + ")";
+			}
+		}
+		return "(0, 0)";
+	}
+
+		// Debug method to get tile ID at specific position
+	public int getTileIdAtPixel(float pixelX, float pixelY) {
+		if (pixelX < 0 || pixelY < 0) return 0;
+
+		if (useTmxMap && tiledMap != null) {
+			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+			if (layer != null) {
+				// Adjust for layer offset
+				float adjustedX = pixelX - layer.getOffsetX();
+				float adjustedY = pixelY - layer.getOffsetY();
+
+				int tileX = (int)(adjustedX / TILE_SIZE);
+				int tileY = (int)(adjustedY / TILE_SIZE);
+
+				// TMX uses bottom-left origin, LibGDX uses top-left
+				int tmxY = MAP_HEIGHT - 1 - tileY;
+
+				if (tileX >= 0 && tileX < MAP_WIDTH && tmxY >= 0 && tmxY < MAP_HEIGHT) {
+					TiledMapTileLayer.Cell cell = layer.getCell(tileX, tmxY);
+					if (cell != null && cell.getTile() != null) {
+						return cell.getTile().getId();
+					}
+				}
+			}
+		} else {
+			// Fallback for hardcoded map
+			int tileX = (int)(pixelX / TILE_SIZE);
+			int tileYFromBottom = (int)(pixelY / TILE_SIZE);
+			int mapY = MAP_HEIGHT - 1 - tileYFromBottom;
+
+			if (tileX >= 0 && tileX < MAP_WIDTH && mapY >= 0 && mapY < MAP_HEIGHT) {
+				return mapData[mapY][tileX];
+			}
+		}
+		return 0;
+	}
+
+	// Helper method to describe what each tile ID represents (for map3.tmx)
+	private String getTileDescription(int tileId) {
+		switch (tileId) {
+			case 1:
+				return "Tile-up (decorative - can walk through)";
+			case 2:
+				return "Barrier (decorative - can walk through)";
+			case 3:
+				return "Barrel (decorative - can walk through)";
+			case 4:
+				return "Blue Bottle (decorative - can walk through)";
+			case 5:
+				return "Chair (decorative - can walk through)";
+			case 6:
+				return "Green Bottle (decorative - can walk through)";
+			case 7:
+				return "Red Bottle (decorative - can walk through)";
+			case 8:
+				return "Skull (decorative - can walk through)";
+			case 9:
+				return "Table (decorative - can walk through)";
+			case 10:
+				return "Windows (decorative - can walk through)";
+			default:
+				if (tileId >= 11 && tileId <= 42) {
+					return "Set tile " + tileId + " (SOLID - platform)";
+				} else if (tileId >= 43 && tileId <= 46) {
+					return "Carpet tile " + tileId + " (SOLID - platform)";
+				}
+				return "Unknown tile ID: " + tileId;
+		}
+	}
+
+	@Override
+	public void dispose() {
+		if (tiledMap != null) {
+			tiledMap.dispose();
+		}
+		if (mapRenderer != null) {
+			mapRenderer.dispose();
+		}
+		if (box2DWorld != null) {
+			box2DWorld.dispose();
+		}
+		// Dispose texture regions if they were created
+		if (tileTextures != null && !useTmxMap) {
+			for (TextureRegion region : tileTextures) {
+				if (region != null && region.getTexture() != null) {
+					region.getTexture().dispose();
+				}
+			}
+		}
+	}
 }
