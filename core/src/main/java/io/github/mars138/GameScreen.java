@@ -110,12 +110,24 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         enemy.render(batch);
         enemy2.render(batch);
 
+        // Render dynamic objects
+        renderDynamicObjects(batch);
+
         // Switch to UI camera and render HUD
         uiViewport.apply();
         batch.setProjectionMatrix(uiCamera.combined);
         renderUI();
 
         batch.end();
+    }
+
+    private void renderDynamicObjects(SpriteBatch batch) {
+        // Render dynamic objects with their actual textures
+        if (tileMap.getBox2DWorld() != null) {
+            for (DynamicObject obj : tileMap.getBox2DWorld().getDynamicObjects()) {
+                obj.render(batch);
+            }
+        }
     }
 
     private void updateCamera() { // Follow player while clamping inside map bounds
@@ -172,21 +184,29 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             font.setColor(Color.CYAN);
             font.draw(batch, "Map Offset: " + tileMap.getLayerOffset(), 10, Gdx.graphics.getHeight() - 120);
 
-                        // Show if current tile is solid
+            // Show map dimensions and tile size
+            font.setColor(Color.ORANGE);
+            font.draw(batch, "Map: " + tileMap.getMapWidth() + "x" + tileMap.getMapHeight() + " tiles, tileSize: " + tileMap.getTileSize() + "px", 10, Gdx.graphics.getHeight() - 140);
+
+            // Show camera position
+            font.setColor(Color.MAGENTA);
+            font.draw(batch, "Camera: (" + (int)camera.position.x + ", " + (int)camera.position.y + ")", 10, Gdx.graphics.getHeight() - 160);
+
+            // Show if current tile is solid
             boolean isSolid = tileMap.isSolidAtPixel(playerCenterX, playerCenterY);
             font.setColor(isSolid ? Color.RED : Color.GREEN);
-            font.draw(batch, "Tile is: " + (isSolid ? "SOLID" : "NON-SOLID"), 10, Gdx.graphics.getHeight() - 140);
+            font.draw(batch, "Tile is: " + (isSolid ? "SOLID" : "NON-SOLID"), 10, Gdx.graphics.getHeight() - 180);
             font.setColor(Color.WHITE);
         }
 
         // Show bomb info
         font.setColor(Color.ORANGE);
-        font.draw(batch, "Bombs: Unlimited", 10, Gdx.graphics.getHeight() - 160);
+        font.draw(batch, "Bombs: Unlimited", 10, Gdx.graphics.getHeight() - 200);
 
         // Show bomb cooldown
         if (player.getBombCooldown() > 0) {
             font.setColor(Color.RED);
-            font.draw(batch, "Bomb Cooldown: " + String.format("%.1f", player.getBombCooldown()) + "s", 10, Gdx.graphics.getHeight() - 180);
+            font.draw(batch, "Bomb Cooldown: " + String.format("%.1f", player.getBombCooldown()) + "s", 10, Gdx.graphics.getHeight() - 220);
             font.setColor(Color.WHITE);
         }
 

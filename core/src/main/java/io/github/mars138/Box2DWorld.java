@@ -3,12 +3,14 @@ package io.github.mars138;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.*;
 import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import java.util.ArrayList;
 import java.util.List;
 
 public class Box2DWorld implements Disposable {
 	private World world;
 	private List<Body> tileBodies;
+	private List<DynamicObject> dynamicObjects; // Decorative objects that can be blown away
 	private Body playerBody;
 	private int groundContacts = 0;
 
@@ -18,6 +20,7 @@ public class Box2DWorld implements Disposable {
 	private static final short CATEGORY_ENEMY = 0x0004;
 	private static final short CATEGORY_FOOT = 0x0008;
 	private static final short CATEGORY_BOMB = 0x0010;
+	private static final short CATEGORY_DYNAMIC = 0x0020;
 
 	// Box2D uses meters, so we need to convert from pixels
 	private static final float PIXELS_PER_METER = 64f; // 64 pixels = 1 meter
@@ -25,6 +28,7 @@ public class Box2DWorld implements Disposable {
 	public Box2DWorld() {
 		world = new World(new Vector2(0, -9.8f), true);
 		tileBodies = new ArrayList<>();
+		dynamicObjects = new ArrayList<>();
 				world.setContactListener(new ContactListener() {
 			@Override public void beginContact(Contact contact) { handleContactDelta(contact, +1); }
 			@Override public void endContact(Contact contact) { handleContactDelta(contact, -1); }
@@ -55,6 +59,145 @@ public class Box2DWorld implements Disposable {
 				}
 			}
 		}
+	}
+
+	public void createDecorativeObjects(TileMap tileMap) {
+		clearDecorativeObjects();
+		if (!tileMap.useTmxMap() || tileMap.getTiledMap() == null) return;
+
+		TiledMapTileLayer layer = (TiledMapTileLayer) tileMap.getTiledMap().getLayers().get(0);
+		if (layer == null) return;
+
+		int mapWidth = tileMap.getMapWidth();
+		int mapHeight = tileMap.getMapHeight();
+		int tileSize = tileMap.getTileSize();
+
+		System.out.println("=== Extracting decorative objects ===");
+		System.out.println("Map: " + mapWidth + "x" + mapHeight + ", tileSize: " + tileSize);
+
+		// Check if map has scale factor
+		if (layer.getProperties() != null) {
+			System.out.println("Layer properties: " + layer.getProperties());
+		}
+		float offsetX = layer.getOffsetX();
+		float offsetY = layer.getOffsetY();
+		System.out.println("Layer offset: (" + offsetX + ", " + offsetY + ")");
+
+		for (int y = 0; y < mapHeight; y++) {
+			for (int x = 0; x < mapWidth; x++) {
+				TiledMapTileLayer.Cell cell = layer.getCell(x, y);
+				if (cell != null && cell.getTile() != null) {
+					int tileId = cell.getTile().getId();
+
+					// Check if this is a decorative object (non-solid tiles)
+					if (isDecorativeObject(tileId)) {
+						System.out.println("Found decorative object at (" + x + "," + y + ") with tileId: " + tileId);
+
+						// Get object size from tileset
+						float[] size = getObjectSize(tileId);
+						float objectWidth = size[0];
+						float objectHeight = size[1];
+
+						// Create dynamic body at correct position
+						createDecorativeObjectBody(x, y, tileSize, mapHeight, tileId, objectWidth, objectHeight, offsetX, offsetY);
+
+						// Remove the tile from the map so it doesn't render twice
+						cell.setTile(null);
+					}
+				}
+			}
+		}
+
+		System.out.println("Created " + dynamicObjects.size() + " decorative objects");
+	}
+
+	private boolean isDecorativeObject(int tileId) {
+		// Decorative objects that should be affected by explosions
+		// All tiles except: set tiles (10-42) and carpet tiles (43-46)
+		return tileId > 0 && !(tileId >= 10 && tileId <= 46);
+	}
+
+	private float[] getObjectSize(int tileId) {
+		// Return [width, height] based on TMX tileset definitions
+		switch (tileId) {
+			case 1: return new float[]{32f, 10f};  // tile-up
+			case 2: return new float[]{42f, 44f};  // Barrel
+			case 3: return new float[]{16f, 21f};  // Blue Bottle
+			case 4: return new float[]{32f, 56f};  // Chair
+			case 5: return new float[]{14f, 24f};  // Green Bottle
+			case 6: return new float[]{16f, 31f};  // Red Bottle
+			case 7: return new float[]{19f, 14f};  // Skull
+			case 8: return new float[]{80f, 32f};  // Table
+			case 9: return new float[]{58f, 61f};  // Windows
+			default: return new float[]{16f, 16f}; // Default tile size
+		}
+	}
+
+		private void createDecorativeObjectBody(int tileX, int tileY, int tileSize, int mapHeight, int tileId, float objectWidth, float objectHeight, float offsetX, float offsetY) {
+		// UPDATED COORDINATE CALCULATION - NEW VERSION
+		System.out.println("  *** NEW COORDINATE SYSTEM V2 ***");
+		System.out.println("  Input: tileX=" + tileX + ", tileY=" + tileY + ", tileSize=" + tileSize + ", mapHeight=" + mapHeight);
+		System.out.println("  Offset: (" + offsetX + ", " + offsetY + ")");
+
+		// Step 1: Calculate pixel position in TMX coordinates (top-left origin)
+		float tmxPixelX = tileX * tileSize + tileSize / 2f + offsetX;
+		float tmxPixelY = tileY * tileSize + tileSize / 2f + offsetY; // TMX Y (from top)
+
+		// Step 2: USE EXACT TILE POSITION - no coordinate conversion
+		float libgdxPixelX = tileX * tileSize + offsetX;
+		float libgdxPixelY = tileY * tileSize + offsetY;
+
+		System.out.println("  TMX pixel: (" + tmxPixelX + ", " + tmxPixelY + ")");
+		System.out.println("  NEW LibGDX pixel: (" + libgdxPixelX + ", " + libgdxPixelY + ")");
+		System.out.println("  Map total height: " + (mapHeight * tileSize) + "px, Object at " + (mapHeight - 1 - tileY) + " tiles from bottom (was TMX row " + tileY + " from top)");
+
+		// Step 3: Convert to physics coordinates (center of object)
+		float centerX = (libgdxPixelX + tileSize / 2f) / PIXELS_PER_METER;
+		float centerY = (libgdxPixelY + tileSize / 2f) / PIXELS_PER_METER;
+
+		System.out.println("  NEW Physics: (" + centerX + ", " + centerY + ")");
+
+		BodyDef bodyDef = new BodyDef();
+		bodyDef.type = BodyDef.BodyType.DynamicBody;
+		bodyDef.position.set(centerX, centerY);
+		bodyDef.gravityScale = 0f; // No gravity initially - objects stay in place
+		Body body = world.createBody(bodyDef);
+
+		PolygonShape shape = new PolygonShape();
+		// Use actual object size for collision box, scaled down a bit
+		float halfWidth = (objectWidth * 0.4f) / PIXELS_PER_METER;
+		float halfHeight = (objectHeight * 0.4f) / PIXELS_PER_METER;
+		shape.setAsBox(halfWidth, halfHeight);
+
+		FixtureDef fixtureDef = new FixtureDef();
+		fixtureDef.shape = shape;
+		fixtureDef.friction = 0.5f;
+		fixtureDef.restitution = 0.3f;
+		fixtureDef.density = 1.0f;
+
+		// Dynamic objects are transparent to actors but collide with tiles and bombs
+		filterSet(fixtureDef.filter, CATEGORY_DYNAMIC, (short)(CATEGORY_TILE | CATEGORY_BOMB | CATEGORY_DYNAMIC));
+
+		body.createFixture(fixtureDef);
+		body.setUserData("DYNAMIC_" + tileId);
+		shape.dispose();
+
+		// Set body to sleep initially
+		body.setLinearDamping(5.0f);
+		body.setAngularDamping(5.0f);
+		body.setAwake(false);
+
+		// Create DynamicObject wrapper with texture, actual size, and original pixel position
+		DynamicObject dynamicObj = new DynamicObject(body, tileId, objectWidth, objectHeight, libgdxPixelX, libgdxPixelY);
+		dynamicObjects.add(dynamicObj);
+	}
+
+	private void clearDecorativeObjects() {
+		for (DynamicObject obj : dynamicObjects) {
+			world.destroyBody(obj.getBody());
+			obj.dispose();
+		}
+		dynamicObjects.clear();
 	}
 
 	private void createTileBody(int tileX, int tileY, int tileSize, int mapHeight) {
@@ -289,10 +432,48 @@ public class Box2DWorld implements Disposable {
 		}
 	}
 
-	@Override public void dispose() { if (world != null) world.dispose(); }
+	public void applyExplosionForce(float explosionX, float explosionY, float explosionRadius, float explosionForce) {
+		Vector2 explosionCenter = new Vector2(explosionX / PIXELS_PER_METER, explosionY / PIXELS_PER_METER);
+		System.out.println("Applying explosion force at (" + explosionX + "," + explosionY + ") to " + dynamicObjects.size() + " objects");
+
+		// Apply force to dynamic objects
+		for (DynamicObject obj : dynamicObjects) {
+			Body body = obj.getBody();
+			Vector2 bodyPosition = body.getPosition();
+			Vector2 direction = bodyPosition.cpy().sub(explosionCenter);
+			float distance = direction.len();
+
+			// Only affect objects within explosion radius
+			if (distance <= explosionRadius / PIXELS_PER_METER && distance > 0.1f) {
+				// Wake up the body and enable gravity
+				body.setAwake(true);
+				body.setGravityScale(1.0f);
+
+				direction.nor(); // Normalize direction
+
+				// Calculate force based on distance (closer = stronger force)
+				float forceMagnitude = explosionForce * (1.0f - distance / (explosionRadius / PIXELS_PER_METER));
+				Vector2 force = direction.scl(forceMagnitude);
+
+				System.out.println("Applying force " + forceMagnitude + " to object at distance " + distance);
+
+				// Apply impulse at center of mass
+				body.applyLinearImpulse(force, bodyPosition, true);
+
+				// Add some upward force for more dramatic effect
+				body.applyLinearImpulse(new Vector2(0, forceMagnitude * 0.5f), bodyPosition, true);
+			}
+		}
+	}
+
+	@Override public void dispose() {
+		clearDecorativeObjects();
+		if (world != null) world.dispose();
+	}
 
 	// Getters
 	public World getWorld() { return world; }
 	public Body getPlayerBody() { return playerBody; }
 	public List<Body> getTileBodies() { return tileBodies; }
+	public List<DynamicObject> getDynamicObjects() { return dynamicObjects; }
 }

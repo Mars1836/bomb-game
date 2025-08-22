@@ -30,6 +30,7 @@ public class TileMap implements Disposable {
 		createMap();
 		box2DWorld = new Box2DWorld();
 		box2DWorld.createTileBodies(mapData, TILE_SIZE);
+		box2DWorld.createDecorativeObjects(this);
 	}
 
 	public TileMap(String tmxFilePath) {
@@ -37,6 +38,7 @@ public class TileMap implements Disposable {
 		loadTmxMap(tmxFilePath);
 		box2DWorld = new Box2DWorld();
 		box2DWorld.createTileBodies(mapData, TILE_SIZE);
+		box2DWorld.createDecorativeObjects(this);
 	}
 
 	private void loadTileTextures() {
@@ -251,6 +253,8 @@ public class TileMap implements Disposable {
 
 	// Expose Box2D world for player to use
 	public Box2DWorld getBox2DWorld() { return box2DWorld; }
+	public boolean useTmxMap() { return useTmxMap; }
+	public TiledMap getTiledMap() { return tiledMap; }
 
 	// Getters
 	public int getTileSize() { return TILE_SIZE; }

@@ -41,6 +41,7 @@ public class Bomb implements Disposable {
 
     private final Object owner; // who placed this bomb (player or enemy); used for friendly-fire rules
     private Body body; // optional Box2D body for physics fall/inertia
+    private Box2DWorld box2DWorld; // Reference to physics world for explosion effects
 
     public Bomb(float x, float y) {
         this(x, y, null, null, 0f, 0f);
@@ -54,6 +55,7 @@ public class Bomb implements Disposable {
         position = new Vector2(x, y);
         bounds = new Rectangle(x, y, BOMB_SIZE, BOMB_SIZE);
         this.owner = owner;
+        this.box2DWorld = world;
         if (world != null) {
             // Create a dynamic body for bomb with initial velocity
             this.body = world.createBombBody(x, y, BOMB_SIZE, initialVelX, initialVelY);
@@ -128,6 +130,14 @@ public class Bomb implements Disposable {
                 break;
 
             case EXPLODING:
+                // Apply explosion force to dynamic objects (only once)
+                if (!hasExploded && box2DWorld != null) {
+                    float bombCenterX = position.x + BOMB_SIZE / 2f;
+                    float bombCenterY = position.y + BOMB_SIZE / 2f;
+                    box2DWorld.applyExplosionForce(bombCenterX, bombCenterY, EXPLOSION_RADIUS, 15.0f);
+                    hasExploded = true;
+                }
+
                 // Play explosion animation
                 if (explosionAnimation.isAnimationFinished(stateTime)) {
                     currentState = BombState.EXPLODED;
