@@ -22,7 +22,7 @@ public class Box2DWorld implements Disposable {
 	private static final short CATEGORY_BOMB = 0x0010;
 	private static final short CATEGORY_DYNAMIC = 0x0020;
 
-	private static final boolean DEBUG_PHYSICS = true;
+	private static final boolean DEBUG_PHYSICS = false;
 
 	// Box2D uses meters, so we need to convert from pixels
 	private static final float PIXELS_PER_METER = 64f; // 64 pixels = 1 meter
@@ -98,7 +98,7 @@ public class Box2DWorld implements Disposable {
 	}
 
 		public void createTileBodies(int[][] mapData, int tileSize) {
-		System.out.println("=== createTileBodies called with mapData: " + mapData.length + "x" + mapData[0].length + " ===");
+		// createTileBodies called
 		for (Body body : tileBodies) {
 			world.destroyBody(body);
 		}
@@ -111,7 +111,7 @@ public class Box2DWorld implements Disposable {
 				if (mapData[y][x] == 1) solidCount++;
 			}
 		}
-		System.out.println("Found " + solidCount + " solid tiles in mapData");
+		// solid tiles count
 
 		// Merge contiguous solid tiles horizontally per row to avoid internal seams
 		for (int y = 0; y < mapData.length; y++) {
@@ -142,16 +142,16 @@ public class Box2DWorld implements Disposable {
 		int mapHeight = tileMap.getMapHeight();
 		int tileSize = tileMap.getTileSize();
 
-		System.out.println("=== Extracting decorative objects ===");
+		// extracting decorative objects
 		System.out.println("Map: " + mapWidth + "x" + mapHeight + ", tileSize: " + tileSize);
 
 		// Check if map has scale factor
 		if (layer.getProperties() != null) {
-			System.out.println("Layer properties: " + layer.getProperties());
+			// layer properties
 		}
 		float offsetX = layer.getOffsetX();
 		float offsetY = layer.getOffsetY();
-		System.out.println("Layer offset: (" + offsetX + ", " + offsetY + ")");
+		// layer offset
 
 		for (int y = 0; y < mapHeight; y++) {
 			for (int x = 0; x < mapWidth; x++) {
@@ -165,7 +165,7 @@ public class Box2DWorld implements Disposable {
 			}
 		}
 
-		System.out.println("Created " + dynamicObjects.size() + " decorative objects");
+		// decorative objects created: " + dynamicObjects.size()
 	}
 
 	private boolean isDecorativeObject(int tileId) {
@@ -204,9 +204,7 @@ public class Box2DWorld implements Disposable {
 		float libgdxPixelX = tileX * tileSize + offsetX;
 		float libgdxPixelY = tileY * tileSize + offsetY;
 
-		System.out.println("  TMX pixel: (" + tmxPixelX + ", " + tmxPixelY + ")");
-		System.out.println("  NEW LibGDX pixel: (" + libgdxPixelX + ", " + libgdxPixelY + ")");
-		System.out.println("  Map total height: " + (mapHeight * tileSize) + "px, Object at " + (mapHeight - 1 - tileY) + " tiles from bottom (was TMX row " + tileY + " from top)");
+		// pixel conversion debug
 
 		// Step 3: Use direct pixel coordinates like player does
 		float pixelX = libgdxPixelX;
@@ -214,7 +212,7 @@ public class Box2DWorld implements Disposable {
 		float centerX = (pixelX + objectWidth / 2f) / PIXELS_PER_METER;
 		float centerY = (pixelY + objectHeight / 2f) / PIXELS_PER_METER;
 
-		System.out.println("  NEW Physics: (" + centerX + ", " + centerY + ")");
+		// physics position debug
 
 		BodyDef bodyDef = new BodyDef();
 		bodyDef.type = BodyDef.BodyType.DynamicBody;
@@ -433,7 +431,7 @@ public class Box2DWorld implements Disposable {
 		world.step(deltaTime, 6, 2);
 		if (DEBUG_PHYSICS && playerBody != null) {
 			Vector2 v = playerBody.getLinearVelocity();
-			System.out.println("update: v=(" + v.x + "," + v.y + ") ground=" + groundContacts);
+			// update debug
 		}
 	}
 
@@ -505,7 +503,7 @@ public class Box2DWorld implements Disposable {
 
 	public void applyExplosionForce(float explosionX, float explosionY, float explosionRadius, float explosionForce) {
 		Vector2 explosionCenter = new Vector2(explosionX / PIXELS_PER_METER, explosionY / PIXELS_PER_METER);
-		System.out.println("Applying explosion force at (" + explosionX + "," + explosionY + ") to " + dynamicObjects.size() + " objects");
+		// explosion debug
 
 		// Apply force to dynamic objects
 		for (DynamicObject obj : dynamicObjects) {
@@ -526,7 +524,7 @@ public class Box2DWorld implements Disposable {
 				float forceMagnitude = explosionForce * (1.0f - distance / (explosionRadius / PIXELS_PER_METER));
 				Vector2 force = direction.scl(forceMagnitude);
 
-				System.out.println("Applying force " + forceMagnitude + " to object at distance " + distance);
+				// force debug
 
 				// Apply impulse at center of mass
 				body.applyLinearImpulse(force, bodyPosition, true);

@@ -143,10 +143,8 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         // Use TMX map if available, fallback to hardcoded map
         try {
             tileMap = new TileMap("map/map3.tmx");
-            System.out.println("Successfully loaded TMX map: map3.tmx");
         } catch (Exception e) {
-            System.out.println("Failed to load TMX map, using fallback hardcoded map");
-            tileMap = new TileMap();
+            throw e;
         }
 
         // Spawn entities
@@ -263,15 +261,6 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         camera.position.y = MathUtils.clamp(targetY, minY, maxY);
     }
 
-    private void enemy2Sync() {
-        if (enemy2 == null) return;
-        // Pull position from its body
-        // The enemy class exposes only update and render; we add sync helper there as well
-        try {
-            java.lang.reflect.Method m = enemy2.getClass().getMethod("update", float.class, com.badlogic.gdx.math.Vector2.class);
-        } catch (Exception ignored) { }
-    }
-
     private void renderUI() { // Draw HUD text with the UI camera
         // Player info
         font.setColor(Color.WHITE);
@@ -279,36 +268,7 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         font.draw(batch, "Player State: " + player.getCurrentState(), 10, Gdx.graphics.getHeight() - 40);
         font.draw(batch, "Health: " + player.getHealth() + "/" + player.getMaxHealth(), 10, Gdx.graphics.getHeight() - 60);
 
-                // Debug: Show tile coordinates and ID at player position
-        if (tileMap.isUsingTmxMap()) {
-            float playerCenterX = player.getPosition().x + 16; // Player center X
-            float playerCenterY = player.getPosition().y + 16; // Player center Y
-            int tileX = (int)(playerCenterX / tileMap.getTileSize());
-            int tileY = (int)(playerCenterY / tileMap.getTileSize());
-            int tileId = tileMap.getTileIdAtPixel(playerCenterX, playerCenterY);
-
-            font.setColor(Color.YELLOW);
-            font.draw(batch, "Player Center: (" + (int)playerCenterX + ", " + (int)playerCenterY + ")", 10, Gdx.graphics.getHeight() - 80);
-            font.draw(batch, "Tile Coord: (" + tileX + ", " + tileY + ") | ID: " + tileId, 10, Gdx.graphics.getHeight() - 100);
-
-            // Show layer offset info
-            font.setColor(Color.CYAN);
-            font.draw(batch, "Map Offset: " + tileMap.getLayerOffset(), 10, Gdx.graphics.getHeight() - 120);
-
-            // Show map dimensions and tile size
-            font.setColor(Color.ORANGE);
-            font.draw(batch, "Map: " + tileMap.getMapWidth() + "x" + tileMap.getMapHeight() + " tiles, tileSize: " + tileMap.getTileSize() + "px", 10, Gdx.graphics.getHeight() - 140);
-
-            // Show camera position
-            font.setColor(Color.MAGENTA);
-            font.draw(batch, "Camera: (" + (int)camera.position.x + ", " + (int)camera.position.y + ")", 10, Gdx.graphics.getHeight() - 160);
-
-            // Show if current tile is solid
-            boolean isSolid = tileMap.isSolidAtPixel(playerCenterX, playerCenterY);
-            font.setColor(isSolid ? Color.RED : Color.GREEN);
-            font.draw(batch, "Tile is: " + (isSolid ? "SOLID" : "NON-SOLID"), 10, Gdx.graphics.getHeight() - 180);
-            font.setColor(Color.WHITE);
-        }
+        // debug UI removed
 
         // Show bomb info
         font.setColor(Color.ORANGE);
