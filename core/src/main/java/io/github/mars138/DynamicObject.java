@@ -99,10 +99,27 @@ public class DynamicObject implements Disposable {
     }
 
     public void render(SpriteBatch batch) {
-        if (texture != null) {
-            // Use original pixel position directly
-            float renderX = originalPixelX;
-            float renderY = originalPixelY;
+        if (texture != null && body != null) {
+            float renderX, renderY;
+            
+            // Get current physics position
+            Vector2 pos = body.getPosition();
+            float physicsPixelX = pos.x * PIXELS_PER_METER - width / 2f;
+            float physicsPixelY = pos.y * PIXELS_PER_METER - height / 2f;
+            
+            // Check if physics position is significantly different from original position
+            float deltaX = Math.abs(physicsPixelX - originalPixelX);
+            float deltaY = Math.abs(physicsPixelY - originalPixelY);
+            
+            // If object has moved more than 2 pixels, use physics position
+            if (deltaX > 2f || deltaY > 2f) {
+                renderX = physicsPixelX;
+                renderY = physicsPixelY;
+            } else {
+                // If object hasn't moved much, use original position for precision
+                renderX = originalPixelX;
+                renderY = originalPixelY;
+            }
 
             batch.draw(texture, renderX, renderY, width, height);
         }

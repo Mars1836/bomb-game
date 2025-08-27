@@ -142,6 +142,7 @@ public class TileMap implements Disposable {
 	}
 
 	private void convertTmxToMapData() {
+		System.out.println("=== Converting TMX to mapData ===");
 		mapData = new int[MAP_HEIGHT][MAP_WIDTH];
 
 		// Get the first layer (assuming it's the collision layer)
@@ -158,14 +159,17 @@ public class TileMap implements Disposable {
 																		// Collision logic for map3.tmx:
 						boolean isSolid = false;
 
-						// Only set tiles and carpet tiles are solid
-						if (tileId >= 11 && tileId <= 42) {
-							// "set" tileset tiles (ID 11-42) - solid platforms
+						// Collision logic based on actual map3.tmx structure
+						if (tileId >= 10 && tileId <= 42) {
+							// "set" tileset tiles (ID 10-42) - solid platforms
 							isSolid = true;
+							System.out.println("Found solid SET tile at (" + x + "," + y + ") with ID: " + tileId);
 						} else if (tileId >= 43 && tileId <= 46) {
 							// carpet tiles (ID 43-46) - solid platforms
 							isSolid = true;
+							System.out.println("Found solid CARPET tile at (" + x + "," + y + ") with ID: " + tileId);
 						}
+						// Non-solid decorative objects (ID 1-9): tile-up, barrel, bottles, chair, skull, table, windows
 						// All other tiles are non-solid (can walk through):
 						// ID 1: tile-up, ID 2: barrier, ID 3: barrel, ID 4: blue bottle,
 						// ID 5: chair, ID 6: green bottle, ID 7: red bottle, ID 8: skull,
@@ -178,6 +182,15 @@ public class TileMap implements Disposable {
 				}
 			}
 		}
+
+		// Count total solid tiles converted
+		int totalSolid = 0;
+		for (int y = 0; y < MAP_HEIGHT; y++) {
+			for (int x = 0; x < MAP_WIDTH; x++) {
+				if (mapData[y][x] == 1) totalSolid++;
+			}
+		}
+		System.out.println("=== TMX conversion complete: " + totalSolid + " solid tiles converted ===");
 	}
 
 	public void render(SpriteBatch batch) {

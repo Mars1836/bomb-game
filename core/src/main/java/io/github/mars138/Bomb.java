@@ -134,7 +134,7 @@ public class Bomb implements Disposable {
                 if (!hasExploded && box2DWorld != null) {
                     float bombCenterX = position.x + BOMB_SIZE / 2f;
                     float bombCenterY = position.y + BOMB_SIZE / 2f;
-                    box2DWorld.applyExplosionForce(bombCenterX, bombCenterY, EXPLOSION_RADIUS, 15.0f);
+                    box2DWorld.applyExplosionForce(bombCenterX, bombCenterY, EXPLOSION_RADIUS, 4.0f);
                     hasExploded = true;
                 }
 

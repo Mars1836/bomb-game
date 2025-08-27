@@ -38,10 +38,20 @@ public class Box2DWorld implements Disposable {
 	}
 
 		public void createTileBodies(int[][] mapData, int tileSize) {
+		System.out.println("=== createTileBodies called with mapData: " + mapData.length + "x" + mapData[0].length + " ===");
 		for (Body body : tileBodies) {
 			world.destroyBody(body);
 		}
 		tileBodies.clear();
+
+		// Count solid tiles for debugging
+		int solidCount = 0;
+		for (int y = 0; y < mapData.length; y++) {
+			for (int x = 0; x < mapData[y].length; x++) {
+				if (mapData[y][x] == 1) solidCount++;
+			}
+		}
+		System.out.println("Found " + solidCount + " solid tiles in mapData");
 
 		// Merge contiguous solid tiles horizontally per row to avoid internal seams
 		for (int y = 0; y < mapData.length; y++) {
@@ -151,9 +161,11 @@ public class Box2DWorld implements Disposable {
 		System.out.println("  NEW LibGDX pixel: (" + libgdxPixelX + ", " + libgdxPixelY + ")");
 		System.out.println("  Map total height: " + (mapHeight * tileSize) + "px, Object at " + (mapHeight - 1 - tileY) + " tiles from bottom (was TMX row " + tileY + " from top)");
 
-		// Step 3: Convert to physics coordinates (center of object)
-		float centerX = (libgdxPixelX + tileSize / 2f) / PIXELS_PER_METER;
-		float centerY = (libgdxPixelY + tileSize / 2f) / PIXELS_PER_METER;
+		// Step 3: Use direct pixel coordinates like player does
+		float pixelX = libgdxPixelX;
+		float pixelY = libgdxPixelY;
+		float centerX = (pixelX + objectWidth / 2f) / PIXELS_PER_METER;
+		float centerY = (pixelY + objectHeight / 2f) / PIXELS_PER_METER;
 
 		System.out.println("  NEW Physics: (" + centerX + ", " + centerY + ")");
 
@@ -161,12 +173,13 @@ public class Box2DWorld implements Disposable {
 		bodyDef.type = BodyDef.BodyType.DynamicBody;
 		bodyDef.position.set(centerX, centerY);
 		bodyDef.gravityScale = 0f; // No gravity initially - objects stay in place
+		bodyDef.bullet = true; // Enable continuous collision detection to prevent tunneling
 		Body body = world.createBody(bodyDef);
 
 		PolygonShape shape = new PolygonShape();
-		// Use actual object size for collision box, scaled down a bit
-		float halfWidth = (objectWidth * 0.4f) / PIXELS_PER_METER;
-		float halfHeight = (objectHeight * 0.4f) / PIXELS_PER_METER;
+		// Use collision box similar to player
+		float halfWidth = (objectWidth * 0.45f) / PIXELS_PER_METER;   // slightly narrower like player
+		float halfHeight = (objectHeight * 0.9f) / PIXELS_PER_METER;  // full height like player
 		shape.setAsBox(halfWidth, halfHeight);
 
 		FixtureDef fixtureDef = new FixtureDef();
@@ -175,16 +188,17 @@ public class Box2DWorld implements Disposable {
 		fixtureDef.restitution = 0.3f;
 		fixtureDef.density = 1.0f;
 
-		// Dynamic objects are transparent to actors but collide with tiles and bombs
-		filterSet(fixtureDef.filter, CATEGORY_DYNAMIC, (short)(CATEGORY_TILE | CATEGORY_BOMB | CATEGORY_DYNAMIC));
+		// Dynamic objects are transparent to actors and bombs, only collide with tiles and other dynamic objects
+		filterSet(fixtureDef.filter, CATEGORY_DYNAMIC, (short)(CATEGORY_TILE | CATEGORY_DYNAMIC));
+		// Dynamic object collision: categoryBits=32, maskBits=33 (TILE+DYNAMIC)
 
 		body.createFixture(fixtureDef);
 		body.setUserData("DYNAMIC_" + tileId);
 		shape.dispose();
 
-		// Set body to sleep initially
-		body.setLinearDamping(5.0f);
-		body.setAngularDamping(5.0f);
+		// Set body to sleep initially with high damping to prevent excessive movement
+		body.setLinearDamping(8.0f);  // Higher damping to slow down movement
+		body.setAngularDamping(8.0f);
 		body.setAwake(false);
 
 		// Create DynamicObject wrapper with texture, actual size, and original pixel position
@@ -219,7 +233,8 @@ public class Box2DWorld implements Disposable {
 		fixtureDef.shape = tileShape;
 		fixtureDef.friction = 0.0f;
 		fixtureDef.restitution = 0.0f;
-		filterSet(fixtureDef.filter, CATEGORY_TILE, (short)(CATEGORY_PLAYER | CATEGORY_ENEMY | CATEGORY_FOOT | CATEGORY_BOMB));
+		filterSet(fixtureDef.filter, CATEGORY_TILE, (short)(CATEGORY_PLAYER | CATEGORY_ENEMY | CATEGORY_FOOT | CATEGORY_BOMB | CATEGORY_DYNAMIC));
+		// Tile collision: categoryBits=1, maskBits=63 (ALL categories)
 		body.createFixture(fixtureDef);
 		tileShape.dispose();
 		tileBodies.add(body);
@@ -461,7 +476,7 @@ public class Box2DWorld implements Disposable {
 				body.applyLinearImpulse(force, bodyPosition, true);
 
 				// Add some upward force for more dramatic effect
-				body.applyLinearImpulse(new Vector2(0, forceMagnitude * 0.5f), bodyPosition, true);
+				body.applyLinearImpulse(new Vector2(0, forceMagnitude * 0.3f), bodyPosition, true);
 			}
 		}
 	}

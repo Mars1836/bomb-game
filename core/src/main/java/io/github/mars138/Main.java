@@ -1,6 +1,7 @@
 package io.github.mars138;
 
 import com.badlogic.gdx.Game; // High-level LibGDX application that manages Screens and delegating render()
+import io.github.mars138.MenuScreen;
 
 
 /** {@link com.badlogic.gdx.Game} implementation shared by all platforms. */
@@ -9,7 +10,7 @@ public class Main extends Game {
     @Override
     public void create() {
         // Set the initial Screen. Game will call screen.show() and then, every frame, screen.render(delta)
-        setScreen(new GameScreen());
+        setScreen(new MenuScreen());
     }
 
     @Override

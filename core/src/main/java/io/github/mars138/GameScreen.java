@@ -32,6 +32,16 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         font.setColor(Color.WHITE);
         font.getData().setScale(1.2f);
 
+        // Cameras: world camera follows player, UI camera stays fixed
+        camera = new OrthographicCamera();
+        worldViewport = new ScreenViewport(camera);
+        uiCamera = new OrthographicCamera();
+        uiViewport = new ScreenViewport(uiCamera);
+    }
+
+    private void initializeGame() {
+        if (tileMap != null) return; // Already initialized
+
         // Create world first (tile map also builds Box2D world for collisions)
         // Use TMX map if available, fallback to hardcoded map
         try {
@@ -49,21 +59,23 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         player = new Player(playerX, playerY, tileMap);
         enemy = new EnemyCucumber(playerX + 300f, playerY, tileMap);
         enemy2 = new EnemyBaldPirate(playerX - 300f, playerY, tileMap);
-
-        // Cameras: world camera follows player, UI camera stays fixed
-        camera = new OrthographicCamera();
-        worldViewport = new ScreenViewport(camera);
-        uiCamera = new OrthographicCamera();
-        uiViewport = new ScreenViewport(uiCamera);
     }
 
     @Override
     public void show() {
         // Called when this screen becomes the current screen
+        initializeGame();
     }
 
     @Override
     public void render(float delta) {
+        // Check if game is initialized
+        if (tileMap == null || player == null || enemy == null || enemy2 == null) {
+            // Show loading screen or wait
+            ScreenUtils.clear(0.1f, 0.1f, 0.2f, 1f);
+            return;
+        }
+
         // Accumulate total elapsed time in this screen
         gameTime += delta;
 
