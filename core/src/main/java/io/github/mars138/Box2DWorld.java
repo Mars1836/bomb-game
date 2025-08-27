@@ -159,21 +159,8 @@ public class Box2DWorld implements Disposable {
 				if (cell != null && cell.getTile() != null) {
 					int tileId = cell.getTile().getId();
 
-					// Check if this is a decorative object (non-solid tiles)
-					if (isDecorativeObject(tileId)) {
-						System.out.println("Found decorative object at (" + x + "," + y + ") with tileId: " + tileId);
-
-						// Get object size from tileset
-						float[] size = getObjectSize(tileId);
-						float objectWidth = size[0];
-						float objectHeight = size[1];
-
-						// Create dynamic body at correct position
-						createDecorativeObjectBody(x, y, tileSize, mapHeight, tileId, objectWidth, objectHeight, offsetX, offsetY);
-
-						// Remove the tile from the map so it doesn't render twice
-						cell.setTile(null);
-					}
+					// Decorative tiles remain rendered by TMX. Skip converting them to dynamic bodies.
+					// if (isDecorativeObject(tileId)) { /* disabled */ }
 				}
 			}
 		}

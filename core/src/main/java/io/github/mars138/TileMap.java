@@ -25,6 +25,13 @@ public class TileMap implements Disposable {
 	private OrthogonalTiledMapRenderer mapRenderer;
 	private boolean useTmxMap = false;
 
+	private Float playerSpawnX = null; // in pixels (center)
+	private Float playerSpawnY = null;
+	private Float enemyCucumberSpawnX = null;
+	private Float enemyCucumberSpawnY = null;
+	private Float enemyBaldPirateSpawnX = null;
+	private Float enemyBaldPirateSpawnY = null;
+
 	public TileMap() {
 		loadTileTextures();
 		createMap();
@@ -124,12 +131,18 @@ public class TileMap implements Disposable {
 				float offsetX = layer.getOffsetX();
 				float offsetY = layer.getOffsetY();
 				if (offsetX != 0 || offsetY != 0) {
-					System.out.println("WARNING: Map layer has offset (" + offsetX + ", " + offsetY + ") - this may cause coordinate issues!");
+					System.out.println("WARNING: Map layer has offset (" + offsetX + ", " + offsetY + ") - forcing to (0,0) to align physics and spawns.");
+					layer.setOffsetX(0);
+					layer.setOffsetY(0);
 				}
 			}
 
 			// Convert TMX data to our internal format for collision detection
 			convertTmxToMapData();
+			// Detect player spawn from a special tile (player tileset) and clear it from the map render
+			findAndClearPlayerSpawn();
+			// Detect enemy spawns and clear them from the map render
+			findAndClearEnemySpawns();
 
 		} catch (Exception e) {
 			System.err.println("Failed to load TMX map: " + tmxFilePath);
@@ -191,6 +204,65 @@ public class TileMap implements Disposable {
 			}
 		}
 		System.out.println("=== TMX conversion complete: " + totalSolid + " solid tiles converted ===");
+	}
+
+	private void findAndClearPlayerSpawn() {
+		if (tiledMap == null) return;
+		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+		if (layer == null) return;
+		float offsetX = layer.getOffsetX();
+		float offsetY = layer.getOffsetY();
+		for (int y = 0; y < MAP_HEIGHT; y++) {
+			for (int x = 0; x < MAP_WIDTH; x++) {
+				TiledMapTileLayer.Cell cell = layer.getCell(x, y);
+				if (cell == null || cell.getTile() == null) continue;
+				int tileId = cell.getTile().getId();
+				// Player tileset starts at firstgid=47, so tile ID 47 = player spawn
+				if (tileId == 47) {
+					// Convert tile coordinates to pixel coordinates (align with TMX renderer)
+					float pixelCenterX = x * TILE_SIZE + TILE_SIZE / 2f + offsetX;
+					float pixelCenterY = y * TILE_SIZE + TILE_SIZE / 2f + offsetY;
+					playerSpawnX = pixelCenterX;
+					playerSpawnY = pixelCenterY;
+					cell.setTile(null);
+					System.out.println("Found Player spawn at tile (" + x + "," + y + ") -> pixels center (" + playerSpawnX + "," + playerSpawnY + ")");
+					return;
+				}
+			}
+		}
+	}
+
+	private void findAndClearEnemySpawns() {
+		if (tiledMap == null) return;
+		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+		if (layer == null) return;
+		float offsetX = layer.getOffsetX();
+		float offsetY = layer.getOffsetY();
+		for (int y = 0; y < MAP_HEIGHT; y++) {
+			for (int x = 0; x < MAP_WIDTH; x++) {
+				TiledMapTileLayer.Cell cell = layer.getCell(x, y);
+				if (cell == null || cell.getTile() == null) continue;
+				int tileId = cell.getTile().getId();
+				// EnemyCucumber tileset starts at firstgid=49, so tile ID 49 = enemy cucumber spawn
+				if (tileId == 49) {
+					float pixelCenterX = x * TILE_SIZE + TILE_SIZE / 2f + offsetX;
+					float pixelCenterY = y * TILE_SIZE + TILE_SIZE / 2f + offsetY;
+					enemyCucumberSpawnX = pixelCenterX;
+					enemyCucumberSpawnY = pixelCenterY;
+					cell.setTile(null);
+					System.out.println("Found EnemyCucumber spawn at tile (" + x + "," + y + ") -> pixels center (" + enemyCucumberSpawnX + "," + enemyCucumberSpawnY + ")");
+				}
+				// EnemyBaldPirate tileset starts at firstgid=48, so tile ID 48 = enemy bald pirate spawn
+				else if (tileId == 48) {
+					float pixelCenterX = x * TILE_SIZE + TILE_SIZE / 2f + offsetX;
+					float pixelCenterY = y * TILE_SIZE + TILE_SIZE / 2f + offsetY;
+					enemyBaldPirateSpawnX = pixelCenterX;
+					enemyBaldPirateSpawnY = pixelCenterY;
+					cell.setTile(null);
+					System.out.println("Found EnemyBaldPirate spawn at tile (" + x + "," + y + ") -> pixels center (" + enemyBaldPirateSpawnX + "," + enemyBaldPirateSpawnY + ")");
+				}
+			}
+		}
 	}
 
 	public void render(SpriteBatch batch) {
@@ -274,6 +346,16 @@ public class TileMap implements Disposable {
 	public int getMapWidth() { return MAP_WIDTH; }
 	public int getMapHeight() { return MAP_HEIGHT; }
 				public boolean isUsingTmxMap() { return useTmxMap; }
+
+	public boolean hasPlayerSpawn() { return playerSpawnX != null && playerSpawnY != null; }
+	public float getPlayerSpawnCenterX() { return playerSpawnX != null ? playerSpawnX : (Gdx.graphics.getWidth() / 2f); }
+	public float getPlayerSpawnCenterY() { return playerSpawnY != null ? playerSpawnY : 200f; }
+	public boolean hasEnemyCucumberSpawn() { return enemyCucumberSpawnX != null && enemyCucumberSpawnY != null; }
+	public float getEnemyCucumberSpawnCenterX() { return enemyCucumberSpawnX != null ? enemyCucumberSpawnX : 0f; }
+	public float getEnemyCucumberSpawnCenterY() { return enemyCucumberSpawnY != null ? enemyCucumberSpawnY : 0f; }
+	public boolean hasEnemyBaldPirateSpawn() { return enemyBaldPirateSpawnX != null && enemyBaldPirateSpawnY != null; }
+	public float getEnemyBaldPirateSpawnCenterX() { return enemyBaldPirateSpawnX != null ? enemyBaldPirateSpawnX : 0f; }
+	public float getEnemyBaldPirateSpawnCenterY() { return enemyBaldPirateSpawnY != null ? enemyBaldPirateSpawnY : 0f; }
 
 
 	public String getLayerOffset() {

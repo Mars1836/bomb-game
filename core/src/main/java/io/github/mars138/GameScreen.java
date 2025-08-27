@@ -150,12 +150,23 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         }
 
         // Spawn entities
-        // Player starts near center with a slight elevation above ground
-        float playerX = Gdx.graphics.getWidth() / 2f - 32f; // Adjusted for larger size
-        float playerY = 200f; // Start above ground
+        float playerCenterX = tileMap.hasPlayerSpawn() ? tileMap.getPlayerSpawnCenterX() : (Gdx.graphics.getWidth() / 2f);
+        float playerCenterY = tileMap.hasPlayerSpawn() ? tileMap.getPlayerSpawnCenterY() : 200f;
+        float playerX = playerCenterX - 32f;
+        float playerY = playerCenterY - 32f;
         player = new Player(playerX, playerY, tileMap);
-        enemy = new EnemyCucumber(playerX + 300f, playerY, tileMap);
-        enemy2 = new EnemyBaldPirate(playerX - 300f, playerY, tileMap);
+        // Enemy spawns from TMX if available
+        float enemyCucumberCenterX = tileMap.hasEnemyCucumberSpawn() ? tileMap.getEnemyCucumberSpawnCenterX() : (playerCenterX + 300f);
+        float enemyCucumberCenterY = tileMap.hasEnemyCucumberSpawn() ? tileMap.getEnemyCucumberSpawnCenterY() : playerCenterY;
+        float enemyCucumberX = enemyCucumberCenterX - 32f;
+        float enemyCucumberY = enemyCucumberCenterY - 32f;
+        enemy = new EnemyCucumber(enemyCucumberX, enemyCucumberY, tileMap);
+
+        float enemyBaldPirateCenterX = tileMap.hasEnemyBaldPirateSpawn() ? tileMap.getEnemyBaldPirateSpawnCenterX() : (playerCenterX - 300f);
+        float enemyBaldPirateCenterY = tileMap.hasEnemyBaldPirateSpawn() ? tileMap.getEnemyBaldPirateSpawnCenterY() : playerCenterY;
+        float enemyBaldPirateX = enemyBaldPirateCenterX - 32f;
+        float enemyBaldPirateY = enemyBaldPirateCenterY - 32f;
+        enemy2 = new EnemyBaldPirate(enemyBaldPirateX, enemyBaldPirateY, tileMap);
     }
 
     @Override
@@ -219,9 +230,6 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         enemy.render(batch);
         enemy2.render(batch);
 
-        // Render dynamic objects
-        renderDynamicObjects(batch);
-
         // Switch to UI camera and render HUD
         uiViewport.apply();
         batch.setProjectionMatrix(uiCamera.combined);
@@ -231,15 +239,6 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         uiStage.draw();
 
         batch.end();
-    }
-
-    private void renderDynamicObjects(SpriteBatch batch) {
-        // Render dynamic objects with their actual textures
-        if (tileMap.getBox2DWorld() != null) {
-            for (DynamicObject obj : tileMap.getBox2DWorld().getDynamicObjects()) {
-                obj.render(batch);
-            }
-        }
     }
 
     private void updateCamera() { // Follow player while clamping inside map bounds
