@@ -42,6 +42,11 @@ public class Player {
 	private boolean jumpPressed = false;
 	private boolean canJump = true;
 
+	private boolean touchMoveLeft = false;
+	private boolean touchMoveRight = false;
+	private boolean touchJumpPressed = false;
+	private boolean touchBombPressed = false;
+
 	public Player(float x, float y, TileMap tileMap) {
 		position = new Vector2(x, y);
 		velocity = new Vector2(0, 0);
@@ -65,10 +70,13 @@ public class Player {
 
 	private void handleInput() {
 		if (currentState == PlayerState.DEAD) return;
-		moveLeft = Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT);
-		moveRight = Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT);
-		if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) placeBombPressed = true;
-		if (Gdx.input.isKeyJustPressed(Input.Keys.W) || Gdx.input.isKeyJustPressed(Input.Keys.UP)) jumpPressed = true;
+		moveLeft = Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT) || touchMoveLeft;
+		moveRight = Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT) || touchMoveRight;
+		if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE) || touchBombPressed) placeBombPressed = true;
+		if (Gdx.input.isKeyJustPressed(Input.Keys.W) || Gdx.input.isKeyJustPressed(Input.Keys.UP) || touchJumpPressed) jumpPressed = true;
+		// Reset one-shot touch presses
+		touchJumpPressed = false;
+		touchBombPressed = false;
 	}
 
 	private void updateMovement(float deltaTime) {
@@ -211,6 +219,11 @@ public class Player {
 	public void setPosition(float x, float y) { position.set(x, y); updateBounds(); }
 	public void setSpeed(float speed) { this.speed = speed; }
 	public void setJumpForce(float jumpForce) { this.jumpForce = jumpForce; }
+
+	public void setTouchMoveLeft(boolean down) { this.touchMoveLeft = down; }
+	public void setTouchMoveRight(boolean down) { this.touchMoveRight = down; }
+	public void pressTouchJump() { this.touchJumpPressed = true; }
+	public void pressTouchBomb() { this.touchBombPressed = true; }
 
 	public enum PlayerState { IDLE, RUN, JUMP, FALL, HIT, DEAD, DISAPPEARED, DOOR_IN, DOOR_OUT }
 }

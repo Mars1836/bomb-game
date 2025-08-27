@@ -11,6 +11,18 @@ import com.badlogic.gdx.utils.ScreenUtils; // Helpers to clear screen, etc.
 import com.badlogic.gdx.math.MathUtils; // Clamp used for camera bounds
 import com.badlogic.gdx.utils.viewport.ScreenViewport; // Viewport to handle resize and camera projection
 import com.badlogic.gdx.utils.viewport.Viewport;
+import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.ui.Skin;
+import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
+import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import java.util.ArrayList;
 
 public class GameScreen implements Screen { // Main gameplay screen controlling update/render order
     private SpriteBatch batch;
@@ -24,6 +36,11 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     private OrthographicCamera uiCamera;
     private Viewport worldViewport;
     private Viewport uiViewport;
+    private Stage uiStage;
+    private Skin uiSkin;
+    private TextButton btnLeft, btnRight, btnJump, btnBomb;
+    private ArrayList<Texture> uiDisposables = new ArrayList<>();
+    private int mobileBtnSize = 140; // diameter of circular buttons
 
     public GameScreen() {
         // Create render tools
@@ -37,6 +54,86 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         worldViewport = new ScreenViewport(camera);
         uiCamera = new OrthographicCamera();
         uiViewport = new ScreenViewport(uiCamera);
+        // UI Stage for mobile on-screen controls
+        uiStage = new Stage(uiViewport);
+        uiSkin = new Skin();
+        uiSkin.add("default-font", font);
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton.TextButtonStyle baseStyle = new com.badlogic.gdx.scenes.scene2d.ui.TextButton.TextButtonStyle();
+        baseStyle.font = font;
+        baseStyle.fontColor = Color.WHITE;
+        baseStyle.overFontColor = Color.CYAN;
+        baseStyle.downFontColor = Color.YELLOW;
+        uiSkin.add("default", baseStyle);
+
+        // Per-button circular styles
+        Drawable upBg = makeCircleDrawable(mobileBtnSize, new Color(0.15f, 0.35f, 0.8f, 0.85f));
+        Drawable overBg = makeCircleDrawable(mobileBtnSize, new Color(0.20f, 0.45f, 0.95f, 0.95f));
+        Drawable downBg = makeCircleDrawable(mobileBtnSize, new Color(0.10f, 0.25f, 0.6f, 0.95f));
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton.TextButtonStyle roundStyle = new com.badlogic.gdx.scenes.scene2d.ui.TextButton.TextButtonStyle();
+        roundStyle.font = font;
+        roundStyle.fontColor = Color.WHITE;
+        roundStyle.overFontColor = Color.CYAN;
+        roundStyle.downFontColor = Color.YELLOW;
+        roundStyle.up = upBg;
+        roundStyle.over = overBg;
+        roundStyle.down = downBg;
+
+        btnLeft = new TextButton("<", roundStyle);
+        btnRight = new TextButton(">", roundStyle);
+        btnJump = new TextButton("JUMP", roundStyle);
+        btnBomb = new TextButton("BOMB", roundStyle);
+
+        // Left cluster (bottom-left)
+        Table leftTable = new Table();
+        leftTable.setFillParent(true);
+        leftTable.bottom().left().pad(24);
+        leftTable.add(btnLeft).width(mobileBtnSize).height(mobileBtnSize).pad(10);
+        leftTable.add(btnRight).width(mobileBtnSize).height(mobileBtnSize).pad(10);
+        uiStage.addActor(leftTable);
+
+        // Right cluster (bottom-right)
+        Table rightTable = new Table();
+        rightTable.setFillParent(true);
+        rightTable.bottom().right().pad(24);
+        rightTable.add(btnJump).width(mobileBtnSize).height(mobileBtnSize).pad(10);
+        rightTable.row();
+        rightTable.add(btnBomb).width(mobileBtnSize).height(mobileBtnSize).pad(10);
+        uiStage.addActor(rightTable);
+
+        // Input listeners (press/hold behavior)
+        btnLeft.addListener(new ClickListener() {
+            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                player.setTouchMoveLeft(true);
+                return true;
+            }
+            @Override public void touchUp(InputEvent event, float x, float y, int pointer, int button) {
+                player.setTouchMoveLeft(false);
+            }
+        });
+        btnRight.addListener(new ClickListener() {
+            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                player.setTouchMoveRight(true);
+                return true;
+            }
+            @Override public void touchUp(InputEvent event, float x, float y, int pointer, int button) {
+                player.setTouchMoveRight(false);
+            }
+        });
+        btnJump.addListener(new ClickListener() {
+            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                player.pressTouchJump();
+                return true;
+            }
+        });
+        btnBomb.addListener(new ClickListener() {
+            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                player.pressTouchBomb();
+                return true;
+            }
+        });
+
+        // Route input to stage on mobile; desktop will still capture keyboard automatically
+        Gdx.input.setInputProcessor(new com.badlogic.gdx.InputMultiplexer(uiStage));
     }
 
     private void initializeGame() {
@@ -129,6 +226,9 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         uiViewport.apply();
         batch.setProjectionMatrix(uiCamera.combined);
         renderUI();
+        // Draw mobile controls on top
+        uiStage.act(delta);
+        uiStage.draw();
 
         batch.end();
     }
@@ -268,10 +368,34 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         font.draw(batch, "Screen: " + Gdx.graphics.getWidth() + "x" + Gdx.graphics.getHeight(), 10, 50);
     }
 
+    private Drawable makeColorDrawable(Color color) {
+        Pixmap pm = new Pixmap(16, 16, Pixmap.Format.RGBA8888);
+        pm.setColor(color);
+        pm.fill();
+        Texture tex = new Texture(pm);
+        pm.dispose();
+        uiDisposables.add(tex);
+        return new TextureRegionDrawable(new TextureRegion(tex));
+    }
+    private Drawable makeCircleDrawable(int diameter, Color color) {
+        Pixmap pm = new Pixmap(diameter, diameter, Pixmap.Format.RGBA8888);
+        pm.setBlending(Pixmap.Blending.SourceOver);
+        pm.setColor(0, 0, 0, 0);
+        pm.fill();
+        pm.setColor(color);
+        int r = diameter / 2;
+        pm.fillCircle(r, r, r);
+        Texture tex = new Texture(pm);
+        pm.dispose();
+        uiDisposables.add(tex);
+        return new TextureRegionDrawable(new TextureRegion(tex));
+    }
+
     @Override
     public void resize(int width, int height) {
         worldViewport.update(width, height, false);
         uiViewport.update(width, height, true);
+        if (uiStage != null) uiStage.getViewport().update(width, height, true);
     }
 
     @Override
@@ -296,6 +420,9 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         if (tileMap != null) {
             tileMap.dispose();
         }
+        if (uiSkin != null) uiSkin.dispose();
+        if (uiStage != null) uiStage.dispose();
+        for (Texture t : uiDisposables) { if (t != null) t.dispose(); }
         if (player != null) {
             // The player will dispose its animation manager
         }
