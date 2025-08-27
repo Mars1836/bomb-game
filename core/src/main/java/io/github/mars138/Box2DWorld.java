@@ -22,6 +22,8 @@ public class Box2DWorld implements Disposable {
 	private static final short CATEGORY_BOMB = 0x0010;
 	private static final short CATEGORY_DYNAMIC = 0x0020;
 
+	private static final boolean DEBUG_PHYSICS = true;
+
 	// Box2D uses meters, so we need to convert from pixels
 	private static final float PIXELS_PER_METER = 64f; // 64 pixels = 1 meter
 
@@ -32,7 +34,65 @@ public class Box2DWorld implements Disposable {
 				world.setContactListener(new ContactListener() {
 			@Override public void beginContact(Contact contact) { handleContactDelta(contact, +1); }
 			@Override public void endContact(Contact contact) { handleContactDelta(contact, -1); }
-			@Override public void preSolve(Contact contact, Manifold oldManifold) { }
+			@Override public void preSolve(Contact contact, Manifold oldManifold) {
+				if (DEBUG_PHYSICS) {
+					try {
+						WorldManifold wmDBG = contact.getWorldManifold();
+						Vector2 nDBG = wmDBG.getNormal();
+						int pts = wmDBG.getNumberOfContactPoints();
+						System.out.println("preSolve: normal=(" + nDBG.x + "," + nDBG.y + ") points=" + pts);
+					} catch (Exception ignore) {}
+				}
+				Fixture a = contact.getFixtureA();
+				Fixture b = contact.getFixtureB();
+				if (a == null || b == null) return;
+				// Bỏ qua nếu liên quan đến FOOT: để handleContactDelta quản lý chạm đất
+				if ("FOOT".equals(a.getUserData()) || "FOOT".equals(b.getUserData())) return;
+				if (playerBody == null) return;
+				Body bodyA = a.getBody();
+				Body bodyB = b.getBody();
+				boolean involvesPlayer = (bodyA == playerBody) || (bodyB == playerBody);
+				if (!involvesPlayer) return;
+				Body other = (bodyA == playerBody) ? bodyB : bodyA;
+				if (other.getType() != BodyDef.BodyType.StaticBody) return;
+				WorldManifold wm = contact.getWorldManifold();
+				Vector2 n = wm.getNormal();
+				// Hướng pháp tuyến vào phía player
+				if (bodyB == playerBody) n.scl(-1f);
+				// Nếu là tiếp xúc kiểu 'mặt đất' (normal hướng lên) nhưng KHÔNG phải FOOT => vô hiệu hóa để không leo bằng thân
+				if (n.y > 0.6f) {
+					if (DEBUG_PHYSICS) System.out.println("preSolve: disable non-FOOT upward contact (prevent torso climbing)");
+					contact.setEnabled(false);
+					return;
+				}
+				// Nếu va chạm gần ngang
+				if (Math.abs(n.x) > 0.6f && Math.abs(n.y) < 0.8f) {
+					Vector2 playerCenter = playerBody.getPosition();
+					Vector2[] points = wm.getPoints();
+					for (int i = 0; i < wm.getNumberOfContactPoints(); i++) {
+						Vector2 p = points[i];
+						if (DEBUG_PHYSICS) System.out.println("preSolve: side contact p=(" + p.x + "," + p.y + ") playerCenterY=" + playerCenter.y);
+						if (p.y > playerCenter.y) {
+							if (DEBUG_PHYSICS) System.out.println("preSolve: disable upper-body side contact");
+							contact.setEnabled(false);
+							return;
+						}
+					}
+					if (DEBUG_PHYSICS) System.out.println("preSolve: setFriction(0) for lower side contact");
+					contact.setFriction(0f);
+					// Apply a tiny separating velocity away from the wall to prevent micro-oscillation
+					try {
+						Vector2 vcur = playerBody.getLinearVelocity();
+						float push = (2.0f / PIXELS_PER_METER); // ~2 px/s
+						// n.x > 0 means wall is on player's right, push left (negative x)
+						float vx = vcur.x;
+						if (n.x > 0 && vx > -push) vx = -push;
+						if (n.x < 0 && vx < push) vx = push;
+						playerBody.setLinearVelocity(vx, vcur.y);
+						if (DEBUG_PHYSICS) System.out.println("preSolve: apply separation vx=" + vx + " n.x=" + n.x);
+					} catch (Exception ignore) {}
+				}
+			}
 			@Override public void postSolve(Contact contact, ContactImpulse impulse) { }
 		});
 	}
@@ -279,7 +339,7 @@ public class Box2DWorld implements Disposable {
 		playerBody = world.createBody(bodyDef);
 
 		PolygonShape playerShape = new PolygonShape();
-		float halfWidth = (width * 0.45f) / PIXELS_PER_METER;   // slightly narrower to avoid snagging on edges
+		float halfWidth = (width * 0.38f) / PIXELS_PER_METER;   // narrower to avoid snagging on edges
 		float halfHeight = (height * 0.48f) / PIXELS_PER_METER; // slightly shorter to reduce corner catching
 		playerShape.setAsBox(halfWidth, halfHeight);
 
@@ -295,9 +355,10 @@ public class Box2DWorld implements Disposable {
 
 		// Foot sensor for reliable ground detection
 		PolygonShape footShape = new PolygonShape();
-		float footHalfWidth = halfWidth * 0.9f;
-		float footHalfHeight = (2f) / PIXELS_PER_METER; // 2px tall sensor
-		footShape.setAsBox(footHalfWidth, footHalfHeight, new Vector2(0, -halfHeight), 0);
+		float footHalfWidth = halfWidth * 0.8f; // wider to catch ground near walls
+		float footHalfHeight = (3f) / PIXELS_PER_METER; // 3px tall sensor
+		// Lower the foot sensor by ~1.5px to ensure it catches ground near edges
+		footShape.setAsBox(footHalfWidth, footHalfHeight, new Vector2(0, -halfHeight - (1.5f / PIXELS_PER_METER)), 0);
 		FixtureDef footFixtureDef = new FixtureDef();
 		footFixtureDef.shape = footShape;
 		footFixtureDef.isSensor = true;
@@ -309,7 +370,7 @@ public class Box2DWorld implements Disposable {
 		// Improve collision handling across tile seams
 		playerBody.setBullet(true);
 
-		playerBody.setLinearDamping(0f);
+		playerBody.setLinearDamping(0.15f);
 		return playerBody;
 	}
 
@@ -383,6 +444,10 @@ public class Box2DWorld implements Disposable {
 
 	public void update(float deltaTime) {
 		world.step(deltaTime, 6, 2);
+		if (DEBUG_PHYSICS && playerBody != null) {
+			Vector2 v = playerBody.getLinearVelocity();
+			System.out.println("update: v=(" + v.x + "," + v.y + ") ground=" + groundContacts);
+		}
 	}
 
 	public Vector2 getPlayerPosition() {
@@ -437,7 +502,11 @@ public class Box2DWorld implements Disposable {
 		Fixture other = ("FOOT".equals(a.getUserData())) ? b : a;
 		Body otherBody = other.getBody();
 		if (otherBody != null && otherBody.getType() == BodyDef.BodyType.StaticBody) {
+			WorldManifold wm = contact.getWorldManifold();
+			Vector2 n = wm.getNormal();
+			if (DEBUG_PHYSICS) System.out.println("FOOT contact delta=" + delta + " normal=(" + n.x + "," + n.y + ") before=" + groundContacts);
 			groundContacts = Math.max(0, groundContacts + delta);
+			if (DEBUG_PHYSICS) System.out.println("FOOT groundContacts now=" + groundContacts);
 		}
 	}
 
