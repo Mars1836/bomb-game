@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Body;
@@ -47,6 +48,19 @@ public class Player {
 	private boolean touchJumpPressed = false;
 	private boolean touchBombPressed = false;
 
+	// Bomb charging system
+	private boolean isChargingBomb = false;
+	private float bombCharge01 = 0f; // 0..1 progress
+	private static final float BOMB_CHARGE_TIME = 0.8f; // seconds to full charge
+	private static final float BOMB_MIN_SPEED = 300f;  // px/s
+	private static final float BOMB_MAX_SPEED = 900f;  // px/s
+	private static final float BOMB_THROW_ANGLE_DEG = 35f; // upward throw angle
+	private static TextureRegion[] chargeBarFrames; // 11 frames (1..11)
+	private static boolean chargeBarLoaded = false;
+	private static final float CHARGE_BAR_WIDTH = 96f;
+	private static final float CHARGE_BAR_HEIGHT = 22f;
+	private static final float CHARGE_BAR_OFFSET_Y = 72f;
+
 	public Player(float x, float y, TileMap tileMap) {
 		position = new Vector2(x, y);
 		velocity = new Vector2(0, 0);
@@ -58,6 +72,7 @@ public class Player {
 			playerBody = tileMap.getBox2DWorld().createPlayerBody(x, y, bounds.width, bounds.height);
 		}
 		animationManager = new AnimationManager();
+		ensureChargeBarFramesLoaded();
 	}
 
 	public void update(float deltaTime) {
@@ -72,7 +87,19 @@ public class Player {
 		if (currentState == PlayerState.DEAD) return;
 		moveLeft = Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT) || touchMoveLeft;
 		moveRight = Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT) || touchMoveRight;
-		if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE) || touchBombPressed) placeBombPressed = true;
+		// Bomb charge (keyboard SPACE hold)
+		boolean spaceHeld = Gdx.input.isKeyPressed(Input.Keys.SPACE);
+		if (spaceHeld && !isChargingBomb && bombCooldown <= 0f) {
+			isChargingBomb = true;
+			bombCharge01 = 0f;
+		}
+		if (!spaceHeld && isChargingBomb) {
+			// release to throw
+			throwChargedBomb();
+			isChargingBomb = false;
+		}
+		// Mobile quick tap remains via touchBombPressed
+		if (touchBombPressed) placeBombPressed = true;
 		if (Gdx.input.isKeyJustPressed(Input.Keys.W) || Gdx.input.isKeyJustPressed(Input.Keys.UP) || touchJumpPressed) jumpPressed = true;
 		// Reset one-shot touch presses
 		touchJumpPressed = false;
@@ -153,7 +180,17 @@ public class Player {
 
 	private void updateBombs(float deltaTime) {
 		if (bombCooldown > 0) bombCooldown -= deltaTime;
-		if (placeBombPressed && bombCooldown <= 0) { placeBomb(); bombCooldown = BOMB_COOLDOWN_TIME; placeBombPressed = false; }
+		// Update charging progress
+		if (isChargingBomb) {
+			bombCharge01 += deltaTime / BOMB_CHARGE_TIME;
+			if (bombCharge01 > 1f) bombCharge01 = 1f;
+		}
+		// Quick tap (mobile) minimal throw if not charging
+		if (placeBombPressed && bombCooldown <= 0 && !isChargingBomb) {
+			bombCharge01 = 0.1f;
+			throwChargedBomb();
+			placeBombPressed = false;
+		}
 		Iterator<Bomb> iterator = bombs.iterator();
 		while (iterator.hasNext()) {
 			Bomb bomb = iterator.next();
@@ -191,7 +228,59 @@ public class Player {
 		if (frame != null) {
 			batch.draw(frame, facingRight ? position.x : position.x + bounds.width, position.y, facingRight ? bounds.width : -bounds.width, bounds.height);
 		}
+		// Draw charging bar above the player
+		if (isChargingBomb && chargeBarFrames != null) {
+			int level = Math.max(1, Math.min(11, (int)Math.ceil(bombCharge01 * 10f) + 1)); // 1..11
+			TextureRegion bar = chargeBarFrames[level - 1];
+			float barX = position.x + (bounds.width - CHARGE_BAR_WIDTH) / 2f;
+			float barY = position.y + CHARGE_BAR_OFFSET_Y;
+			batch.draw(bar, barX, barY, CHARGE_BAR_WIDTH, CHARGE_BAR_HEIGHT);
+		}
 		for (Bomb bomb : bombs) bomb.render(batch);
+	}
+
+	private void throwChargedBomb() {
+		float power = Math.max(0f, Math.min(1f, bombCharge01));
+		float speed = BOMB_MIN_SPEED + (BOMB_MAX_SPEED - BOMB_MIN_SPEED) * power;
+		float angleRad = (float)Math.toRadians(BOMB_THROW_ANGLE_DEG);
+		float dir = facingRight ? 1f : -1f;
+		float velX = (float)(Math.cos(angleRad) * speed) * dir;
+		float velY = (float)(Math.sin(angleRad) * speed);
+
+		float centerX;
+		float centerY;
+		if (tileMap != null && tileMap.getBox2DWorld() != null) {
+			Vector2 cen = tileMap.getBox2DWorld().getPlayerPosition(); // pixel center
+			centerX = cen.x; centerY = cen.y;
+		} else {
+			centerX = position.x + bounds.width / 2f;
+			centerY = position.y + bounds.height / 2f;
+		}
+		float handOffsetX = (bounds.width * 0.35f) * dir;
+		float handOffsetY = bounds.height * 0.10f;
+		float bombX = centerX - 24f + handOffsetX; // bomb is 48x48
+		float bombY = centerY - 24f + handOffsetY;
+
+		Bomb bomb = new Bomb(bombX, bombY, this, tileMap != null ? tileMap.getBox2DWorld() : null, velX, velY);
+		bombs.add(bomb);
+		bombCooldown = BOMB_COOLDOWN_TIME;
+		bombCharge01 = 0f;
+	}
+
+	private void ensureChargeBarFramesLoaded() {
+		if (chargeBarLoaded) return;
+		try {
+			chargeBarFrames = new TextureRegion[11];
+			for (int i = 0; i < 11; i++) {
+				String path = "Pirate Bomb/Sprites/7-Objects/3-Bomb Bar/1-Charging Bar/" + (i + 1) + ".png";
+				Texture tex = new Texture(Gdx.files.internal(path));
+				chargeBarFrames[i] = new TextureRegion(tex);
+			}
+			chargeBarLoaded = true;
+		} catch (Exception e) {
+			chargeBarFrames = null;
+			chargeBarLoaded = true;
+		}
 	}
 
 	public void takeDamage(int damage) {

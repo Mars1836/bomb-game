@@ -9,6 +9,7 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.physics.box2d.Body;
+import com.badlogic.gdx.physics.box2d.BodyDef;
 
 public class Bomb implements Disposable {
         // Position and bounds
@@ -32,8 +33,8 @@ public class Bomb implements Disposable {
     private Animation<TextureRegion> explosionAnimation;
 
     // Animation timing - Optimized for higher FPS
-    private static final float BOMB_FRAME_DURATION = 0.1f; // Reduced from 0.2f to 0.1f
-    private static final float EXPLOSION_FRAME_DURATION = 0.05f; // Reduced from 0.1f to 0.05f
+    private static final float BOMB_FRAME_DURATION = 0.08f;      // slightly faster idle/on animation
+    private static final float EXPLOSION_FRAME_DURATION = 0.03f; // smoother/faster explosion animation
 
     public enum BombState {
         ON, EXPLODING, EXPLODED
@@ -126,6 +127,12 @@ public class Bomb implements Disposable {
                 if (explosionTimer <= 0) {
                     currentState = BombState.EXPLODING;
                     stateTime = 0f;
+                    // Freeze movement during explosion
+                    if (body != null) {
+                        body.setLinearVelocity(0f, 0f);
+                        body.setAngularVelocity(0f);
+                        body.setType(BodyDef.BodyType.StaticBody);
+                    }
                 }
                 break;
 

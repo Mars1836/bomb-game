@@ -76,7 +76,7 @@ public class AnimationManager implements Disposable {
         }
     }
 
-            private void createSingleFrameAnimation(Player.PlayerState state) {
+    private void createSingleFrameAnimation(Player.PlayerState state) {
         // Create a 1x1 white texture as fallback using Pixmap
         Pixmap pixmap = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         pixmap.setColor(1f, 1f, 1f, 1f); // White color
