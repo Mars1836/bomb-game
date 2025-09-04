@@ -23,6 +23,8 @@ public class TileMap implements Disposable {
 	private TiledMap tiledMap;
 	private OrthogonalTiledMapRenderer mapRenderer;
 	private boolean useTmxMap = false;
+	private int backgroundLayerIndex = -1;
+	private int foregroundLayerIndex = -1; // main collision/tiles layer
 
 	private Float playerSpawnX = null; // in pixels (center)
 	private Float playerSpawnY = null;
@@ -30,6 +32,8 @@ public class TileMap implements Disposable {
 	private Float enemyCucumberSpawnY = null;
 	private Float enemyBaldPirateSpawnX = null;
 	private Float enemyBaldPirateSpawnY = null;
+	private java.util.List<com.badlogic.gdx.math.Vector2> enemyCucumberSpawns = new java.util.ArrayList<>();
+	private java.util.List<com.badlogic.gdx.math.Vector2> enemyBaldPirateSpawns = new java.util.ArrayList<>();
 
 	public TileMap() {
 		box2DWorld = new Box2DWorld();
@@ -67,15 +71,18 @@ public class TileMap implements Disposable {
 			mapRenderer = new OrthogonalTiledMapRenderer(tiledMap, scale);
 			// map scaled
 
-			// Check for layer offset and warn
-			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
-			if (layer != null) {
-				float offsetX = layer.getOffsetX();
-				float offsetY = layer.getOffsetY();
-				if (offsetX != 0 || offsetY != 0) {
-					// force to (0,0) to align physics and spawns
-					layer.setOffsetX(0);
-					layer.setOffsetY(0);
+			// Cache layer indices for rendering order
+			backgroundLayerIndex = tiledMap.getLayers().getIndex("background");
+			foregroundLayerIndex = tiledMap.getLayers().getIndex("Tile Layer 1");
+
+			// Reset offsets for all tile layers to (0,0) to align physics and spawns
+			for (com.badlogic.gdx.maps.MapLayer mapLayer : tiledMap.getLayers()) {
+				if (mapLayer instanceof TiledMapTileLayer) {
+					TiledMapTileLayer tl = (TiledMapTileLayer) mapLayer;
+					if (tl.getOffsetX() != 0 || tl.getOffsetY() != 0) {
+						tl.setOffsetX(0);
+						tl.setOffsetY(0);
+					}
 				}
 			}
 
@@ -95,18 +102,18 @@ public class TileMap implements Disposable {
 		// converting TMX to mapData
 		mapData = new int[MAP_HEIGHT][MAP_WIDTH];
 
-		// Get the first layer (assuming it's the collision layer)
-		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+		// Use the named collision layer (foreground) instead of assuming index 0
+		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
 
 		if (layer != null) {
 			for (int y = 0; y < MAP_HEIGHT; y++) {
 				for (int x = 0; x < MAP_WIDTH; x++) {
 					TiledMapTileLayer.Cell cell = layer.getCell(x, y);
 					if (cell != null && cell.getTile() != null) {
-												// Convert TMX tile IDs to our collision system for map2.tmx
+											// Convert TMX tile IDs to our collision system for map2.tmx
 						int tileId = cell.getTile().getId();
 
-																		// Collision logic for map3.tmx:
+														// Collision logic for map3.tmx:
 						boolean isSolid = false;
 
 						// Collision logic based on actual map3.tmx structure
@@ -145,7 +152,7 @@ public class TileMap implements Disposable {
 
 	private void findAndClearPlayerSpawn() {
 		if (tiledMap == null) return;
-		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
 		if (layer == null) return;
 		float offsetX = layer.getOffsetX();
 		float offsetY = layer.getOffsetY();
@@ -171,7 +178,7 @@ public class TileMap implements Disposable {
 
 	private void findAndClearEnemySpawns() {
 		if (tiledMap == null) return;
-		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
 		if (layer == null) return;
 		float offsetX = layer.getOffsetX();
 		float offsetY = layer.getOffsetY();
@@ -186,6 +193,7 @@ public class TileMap implements Disposable {
 					float pixelCenterY = y * TILE_SIZE + TILE_SIZE / 2f + offsetY;
 					enemyCucumberSpawnX = pixelCenterX;
 					enemyCucumberSpawnY = pixelCenterY;
+					enemyCucumberSpawns.add(new com.badlogic.gdx.math.Vector2(pixelCenterX, pixelCenterY));
 					cell.setTile(null);
 					// enemy cucumber spawn
 				}
@@ -195,6 +203,7 @@ public class TileMap implements Disposable {
 					float pixelCenterY = y * TILE_SIZE + TILE_SIZE / 2f + offsetY;
 					enemyBaldPirateSpawnX = pixelCenterX;
 					enemyBaldPirateSpawnY = pixelCenterY;
+					enemyBaldPirateSpawns.add(new com.badlogic.gdx.math.Vector2(pixelCenterX, pixelCenterY));
 					cell.setTile(null);
 					// enemy bald pirate spawn
 				}
@@ -204,19 +213,37 @@ public class TileMap implements Disposable {
 
 	public void render(SpriteBatch batch) {
 		if (useTmxMap && mapRenderer != null) {
-			// End current batch to let TMX renderer handle its own rendering
-			batch.end();
-
-			// Reset layer offset to 0 to align with collision
-			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
-			if (layer != null) {
-				layer.setOffsetX(0);
-				layer.setOffsetY(0);
-			}
-
-			mapRenderer.render();
-			batch.begin();
+			// Keep existing method as background-only for use before entity rendering
+			renderBackground(batch);
 		}
+	}
+
+	public void renderBackground(SpriteBatch batch) {
+		if (!useTmxMap || mapRenderer == null) return;
+		batch.end();
+		for (com.badlogic.gdx.maps.MapLayer mapLayer : tiledMap.getLayers()) {
+			if (mapLayer instanceof TiledMapTileLayer) {
+				TiledMapTileLayer tl = (TiledMapTileLayer) mapLayer;
+				tl.setOffsetX(0);
+				tl.setOffsetY(0);
+			}
+		}
+		if (backgroundLayerIndex >= 0) {
+			mapRenderer.render(new int[]{ backgroundLayerIndex });
+		} else {
+			// Fallback: render all layers before entities
+			mapRenderer.render();
+		}
+		batch.begin();
+	}
+
+	public void renderForeground(SpriteBatch batch) {
+		if (!useTmxMap || mapRenderer == null) return;
+		batch.end();
+		if (foregroundLayerIndex >= 0) {
+			mapRenderer.render(new int[]{ foregroundLayerIndex });
+		}
+		batch.begin();
 	}
 
 	public void setView(com.badlogic.gdx.graphics.OrthographicCamera camera) {
@@ -230,7 +257,7 @@ public class TileMap implements Disposable {
 		if (pixelX < 0 || pixelY < 0) return false;
 
 		if (useTmxMap && tiledMap != null) {
-			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
 			if (layer != null) {
 				// Adjust for layer offset
 				float adjustedX = pixelX - layer.getOffsetX();
@@ -271,10 +298,13 @@ public class TileMap implements Disposable {
 	public float getEnemyBaldPirateSpawnCenterX() { return enemyBaldPirateSpawnX != null ? enemyBaldPirateSpawnX : 0f; }
 	public float getEnemyBaldPirateSpawnCenterY() { return enemyBaldPirateSpawnY != null ? enemyBaldPirateSpawnY : 0f; }
 
+	public java.util.List<com.badlogic.gdx.math.Vector2> getEnemyCucumberSpawns() { return enemyCucumberSpawns; }
+	public java.util.List<com.badlogic.gdx.math.Vector2> getEnemyBaldPirateSpawns() { return enemyBaldPirateSpawns; }
+
 
 	public String getLayerOffset() {
 		if (useTmxMap && tiledMap != null) {
-			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
 			if (layer != null) {
 				return "(" + layer.getOffsetX() + ", " + layer.getOffsetY() + ")";
 			}
@@ -287,7 +317,7 @@ public class TileMap implements Disposable {
 		if (pixelX < 0 || pixelY < 0) return 0;
 
 		if (useTmxMap && tiledMap != null) {
-			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
 			if (layer != null) {
 				// Adjust for layer offset
 				float adjustedX = pixelX - layer.getOffsetX();

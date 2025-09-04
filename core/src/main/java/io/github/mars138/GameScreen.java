@@ -29,8 +29,8 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     private BitmapFont font;
     private Player player;
     private TileMap tileMap;
-    private EnemyCucumber enemy;
-    private EnemyBaldPirate enemy2;
+    private ArrayList<EnemyCucumber> cucumbers = new ArrayList<>();
+    private ArrayList<EnemyBaldPirate> pirates = new ArrayList<>();
     private float gameTime = 0f;
     private OrthographicCamera camera;
     private OrthographicCamera uiCamera;
@@ -142,7 +142,7 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         // Create world first (tile map also builds Box2D world for collisions)
         // Use TMX map if available, fallback to hardcoded map
         try {
-            tileMap = new TileMap("map/map3.tmx");
+            tileMap = new TileMap("map/map_big.tmx");
         } catch (Exception e) {
             throw e;
         }
@@ -153,18 +153,29 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         float playerX = playerCenterX - 32f;
         float playerY = playerCenterY - 32f;
         player = new Player(playerX, playerY, tileMap);
-        // Enemy spawns from TMX if available
-        float enemyCucumberCenterX = tileMap.hasEnemyCucumberSpawn() ? tileMap.getEnemyCucumberSpawnCenterX() : (playerCenterX + 300f);
-        float enemyCucumberCenterY = tileMap.hasEnemyCucumberSpawn() ? tileMap.getEnemyCucumberSpawnCenterY() : playerCenterY;
-        float enemyCucumberX = enemyCucumberCenterX - 32f;
-        float enemyCucumberY = enemyCucumberCenterY - 32f;
-        enemy = new EnemyCucumber(enemyCucumberX, enemyCucumberY, tileMap);
+        // Enemy spawns from TMX (multiple supported). If none, spawn defaults.
+        java.util.List<com.badlogic.gdx.math.Vector2> cucumberSpawns = tileMap.getEnemyCucumberSpawns();
+        java.util.List<com.badlogic.gdx.math.Vector2> pirateSpawns = tileMap.getEnemyBaldPirateSpawns();
 
-        float enemyBaldPirateCenterX = tileMap.hasEnemyBaldPirateSpawn() ? tileMap.getEnemyBaldPirateSpawnCenterX() : (playerCenterX - 300f);
-        float enemyBaldPirateCenterY = tileMap.hasEnemyBaldPirateSpawn() ? tileMap.getEnemyBaldPirateSpawnCenterY() : playerCenterY;
-        float enemyBaldPirateX = enemyBaldPirateCenterX - 32f;
-        float enemyBaldPirateY = enemyBaldPirateCenterY - 32f;
-        enemy2 = new EnemyBaldPirate(enemyBaldPirateX, enemyBaldPirateY, tileMap);
+        if (cucumberSpawns != null && !cucumberSpawns.isEmpty()) {
+            for (com.badlogic.gdx.math.Vector2 p : cucumberSpawns) {
+                cucumbers.add(new EnemyCucumber(p.x - 32f, p.y - 32f, tileMap));
+            }
+        } else {
+            float enemyCucumberCenterX = tileMap.hasEnemyCucumberSpawn() ? tileMap.getEnemyCucumberSpawnCenterX() : (playerCenterX + 300f);
+            float enemyCucumberCenterY = tileMap.hasEnemyCucumberSpawn() ? tileMap.getEnemyCucumberSpawnCenterY() : playerCenterY;
+            cucumbers.add(new EnemyCucumber(enemyCucumberCenterX - 32f, enemyCucumberCenterY - 32f, tileMap));
+        }
+
+        if (pirateSpawns != null && !pirateSpawns.isEmpty()) {
+            for (com.badlogic.gdx.math.Vector2 p : pirateSpawns) {
+                pirates.add(new EnemyBaldPirate(p.x - 32f, p.y - 32f, tileMap));
+            }
+        } else {
+            float enemyBaldPirateCenterX = tileMap.hasEnemyBaldPirateSpawn() ? tileMap.getEnemyBaldPirateSpawnCenterX() : (playerCenterX - 300f);
+            float enemyBaldPirateCenterY = tileMap.hasEnemyBaldPirateSpawn() ? tileMap.getEnemyBaldPirateSpawnCenterY() : playerCenterY;
+            pirates.add(new EnemyBaldPirate(enemyBaldPirateCenterX - 32f, enemyBaldPirateCenterY - 32f, tileMap));
+        }
     }
 
     @Override
@@ -176,7 +187,7 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     @Override
     public void render(float delta) {
         // Check if game is initialized
-        if (tileMap == null || player == null || enemy == null || enemy2 == null) {
+        if (tileMap == null || player == null) {
             // Show loading screen or wait
             ScreenUtils.clear(0.1f, 0.1f, 0.2f, 1f);
             return;
@@ -193,16 +204,16 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
         // Update entities' input/AI and internal state
         player.update(delta);
-        enemy.update(delta, player.getPosition());
-        enemy2.update(delta, player.getPosition());
+        for (EnemyCucumber e : cucumbers) { e.update(delta, player.getPosition()); }
+        for (EnemyBaldPirate e : pirates) { e.update(delta, player.getPosition()); }
         // Pull render positions from physics bodies (Box2D uses meters; we convert to pixels)
         player.syncFromPhysics();
-        enemy.syncFromPhysics();
-        enemy2.syncFromPhysics();
+        for (EnemyCucumber e : cucumbers) { e.syncFromPhysics(); }
+        for (EnemyBaldPirate e : pirates) { e.syncFromPhysics(); }
 
         // Apply bomb damage to enemies
-        enemy.applyBombs(player.getBombs());
-        enemy2.applyBombs(player.getBombs());
+        for (EnemyCucumber e : cucumbers) { e.applyBombs(player.getBombs()); }
+        for (EnemyBaldPirate e : pirates) { e.applyBombs(player.getBombs()); }
 
         // Update camera to follow player
         updateCamera();
@@ -220,13 +231,16 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
         batch.begin();
 
-        // Render tile map first (background)
-        tileMap.render(batch);
+        // Render background layers
+        tileMap.renderBackground(batch);
 
         // Render player and enemy
         player.render(batch);
-        enemy.render(batch);
-        enemy2.render(batch);
+        for (EnemyCucumber e : cucumbers) { e.render(batch); }
+        for (EnemyBaldPirate e : pirates) { e.render(batch); }
+
+        // Render foreground layers (above entities)
+        tileMap.renderForeground(batch);
 
         // Switch to UI camera and render HUD
         uiViewport.apply();
@@ -295,14 +309,8 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         // Enemy debug states
         float y = Gdx.graphics.getHeight() - 240;
         font.setColor(Color.CYAN);
-        if (enemy != null) {
-            font.draw(batch, "Enemy Cucumber State: " + enemy.getDebugState() + " | HP: " + enemy.getHealth(), 10, y);
-            y -= 20;
-        }
-        if (enemy2 != null) {
-            font.draw(batch, "Enemy Bald Pirate State: " + enemy2.getDebugState() + " | HP: " + enemy2.getHealth(), 10, y);
-            y -= 20;
-        }
+        font.draw(batch, "Cucumbers: " + cucumbers.size(), 10, y); y -= 20;
+        font.draw(batch, "Bald Pirates: " + pirates.size(), 10, y); y -= 20;
         font.setColor(Color.WHITE);
 
         // Controls info
