@@ -221,6 +221,37 @@ public class TileMap implements Disposable {
 		}
 	}
 
+	public boolean isValidSpawnPosition(float x, float y) {
+		if (!useTmxMap || tiledMap == null) return true; // Default to valid if no map
+
+		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
+		if (layer == null) return true;
+
+		// Convert pixel coordinates to tile coordinates
+		int tileX = (int) (x / TILE_SIZE);
+		int tileY = (int) (y / TILE_SIZE);
+
+		// Check bounds
+		if (tileX < 0 || tileX >= MAP_WIDTH || tileY < 0 || tileY >= MAP_HEIGHT) {
+			return false;
+		}
+
+		// Check if tile is solid
+		TiledMapTileLayer.Cell cell = layer.getCell(tileX, tileY);
+		if (cell == null || cell.getTile() == null) {
+			return true; // Empty tile is valid
+		}
+
+		int tileId = cell.getTile().getId();
+		// Check if it's a solid tile (you may need to adjust these IDs based on your tileset)
+		// For now, assume tiles 1-50 are solid (adjust based on your actual solid tile IDs)
+		boolean isSolid = (tileId >= 1 && tileId <= 50);
+
+		System.out.println("DEBUG: Checking spawn at tile " + tileX + ", " + tileY + " (pixel " + x + ", " + y + ") - tileId: " + tileId + " - solid: " + isSolid);
+
+		return !isSolid;
+	}
+
 	public void renderBackground(SpriteBatch batch) {
 		if (!useTmxMap || mapRenderer == null) return;
 		batch.end();

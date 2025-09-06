@@ -22,6 +22,8 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.math.Rectangle;
 import java.util.ArrayList;
 
 public class GameScreen implements Screen { // Main gameplay screen controlling update/render order
@@ -32,6 +34,7 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     private ArrayList<EnemyCucumber> cucumbers = new ArrayList<>();
     private ArrayList<EnemyBaldPirate> pirates = new ArrayList<>();
     private float gameTime = 0f;
+    private float enemyAttackCooldown = 0f;
     private OrthographicCamera camera;
     private OrthographicCamera uiCamera;
     private Viewport worldViewport;
@@ -158,8 +161,16 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         java.util.List<com.badlogic.gdx.math.Vector2> pirateSpawns = tileMap.getEnemyBaldPirateSpawns();
 
         if (cucumberSpawns != null && !cucumberSpawns.isEmpty()) {
+            System.out.println("DEBUG: Creating " + cucumberSpawns.size() + " cucumber enemies");
             for (com.badlogic.gdx.math.Vector2 p : cucumberSpawns) {
-                cucumbers.add(new EnemyCucumber(p.x - 32f, p.y - 32f, tileMap));
+                System.out.println("DEBUG: Creating cucumber at " + p.x + ", " + p.y);
+                // Check if spawn position is valid (not in solid tile)
+                if (tileMap.isValidSpawnPosition(p.x, p.y)) {
+                    cucumbers.add(new EnemyCucumber(p.x - 32f, p.y - 32f, tileMap));
+                    System.out.println("DEBUG: Cucumber spawn VALID");
+                } else {
+                    System.out.println("DEBUG: Cucumber spawn INVALID - skipping");
+                }
             }
         } else {
             float enemyCucumberCenterX = tileMap.hasEnemyCucumberSpawn() ? tileMap.getEnemyCucumberSpawnCenterX() : (playerCenterX + 300f);
@@ -168,8 +179,16 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         }
 
         if (pirateSpawns != null && !pirateSpawns.isEmpty()) {
+            System.out.println("DEBUG: Creating " + pirateSpawns.size() + " pirate enemies");
             for (com.badlogic.gdx.math.Vector2 p : pirateSpawns) {
-                pirates.add(new EnemyBaldPirate(p.x - 32f, p.y - 32f, tileMap));
+                System.out.println("DEBUG: Creating pirate at " + p.x + ", " + p.y);
+                // Check if spawn position is valid (not in solid tile)
+                if (tileMap.isValidSpawnPosition(p.x, p.y)) {
+                    pirates.add(new EnemyBaldPirate(p.x - 32f, p.y - 32f, tileMap));
+                    System.out.println("DEBUG: Pirate spawn VALID");
+                } else {
+                    System.out.println("DEBUG: Pirate spawn INVALID - skipping");
+                }
             }
         } else {
             float enemyBaldPirateCenterX = tileMap.hasEnemyBaldPirateSpawn() ? tileMap.getEnemyBaldPirateSpawnCenterX() : (playerCenterX - 300f);
@@ -214,6 +233,9 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         // Apply bomb damage to enemies
         for (EnemyCucumber e : cucumbers) { e.applyBombs(player.getBombs()); }
         for (EnemyBaldPirate e : pirates) { e.applyBombs(player.getBombs()); }
+
+        // Apply enemy attack damage to player
+        applyEnemyAttacks();
 
         // Update camera to follow player
         updateCamera();
@@ -311,6 +333,34 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         font.setColor(Color.CYAN);
         font.draw(batch, "Cucumbers: " + cucumbers.size(), 10, y); y -= 20;
         font.draw(batch, "Bald Pirates: " + pirates.size(), 10, y); y -= 20;
+
+        // Debug: Show which enemies have bodies and their positions
+        int cucumberBodies = 0;
+        int activeCucumbers = 0;
+        for (EnemyCucumber e : cucumbers) {
+            if (e.getBody() != null) {
+                cucumberBodies++;
+                // Check if enemy is moving (has velocity)
+                if (e.getBody().getLinearVelocity().x != 0 || e.getBody().getLinearVelocity().y != 0) {
+                    activeCucumbers++;
+                }
+            }
+        }
+        int pirateBodies = 0;
+        int activePirates = 0;
+        for (EnemyBaldPirate e : pirates) {
+            if (e.getBody() != null) {
+                pirateBodies++;
+                // Check if enemy is moving (has velocity)
+                if (e.getBody().getLinearVelocity().x != 0 || e.getBody().getLinearVelocity().y != 0) {
+                    activePirates++;
+                }
+            }
+        }
+        font.draw(batch, "Cucumber Bodies: " + cucumberBodies, 10, y); y -= 20;
+        font.draw(batch, "Pirate Bodies: " + pirateBodies, 10, y); y -= 20;
+        font.draw(batch, "Active Cucumbers: " + activeCucumbers, 10, y); y -= 20;
+        font.draw(batch, "Active Pirates: " + activePirates, 10, y); y -= 20;
         font.setColor(Color.WHITE);
 
         // Controls info
@@ -378,6 +428,45 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     @Override
     public void hide() {
         // Called when this screen is no longer the current screen
+    }
+
+    private void applyEnemyAttacks() {
+        if (player == null) return;
+
+        // Update cooldown
+        if (enemyAttackCooldown > 0f) {
+            enemyAttackCooldown -= Gdx.graphics.getDeltaTime();
+            return;
+        }
+
+        Vector2 playerPos = player.getPosition();
+        Rectangle playerBounds = player.getBounds();
+        boolean tookDamage = false;
+
+        // Check cucumber attacks
+        for (EnemyCucumber e : cucumbers) {
+            if (e.canDamagePlayer(playerPos, playerBounds)) {
+                player.takeDamage(10); // 10 damage per attack
+                tookDamage = true;
+                break; // Only one attack per frame
+            }
+        }
+
+        // Check pirate attacks
+        if (!tookDamage) {
+            for (EnemyBaldPirate e : pirates) {
+                if (e.canDamagePlayer(playerPos, playerBounds)) {
+                    player.takeDamage(15); // 15 damage per attack (pirates stronger)
+                    tookDamage = true;
+                    break; // Only one attack per frame
+                }
+            }
+        }
+
+        // Set cooldown if player took damage
+        if (tookDamage) {
+            enemyAttackCooldown = 1.0f; // 1 second cooldown
+        }
     }
 
     @Override

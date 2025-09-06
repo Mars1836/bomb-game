@@ -18,7 +18,7 @@ public class EnemyBaldPirate {
 	private boolean dead = false;
 	private java.util.Set<Bomb> damagedBy = new java.util.HashSet<>();
 	private float hitTimer = 0f;
-	private BotAI ai = new RandomPatrolAI();
+	private BotAI ai = new AttackAI();
 
 	public enum State { IDLE, RUN, JUMP, FALL, HIT, DEAD }
 	private State state = State.IDLE;
@@ -29,16 +29,40 @@ public class EnemyBaldPirate {
 		this.animationManager = new EnemyAnimationManager("Pirate Bomb/Sprites/2-Enemy-Bald Pirate");
 		if (tileMap.getBox2DWorld() != null) {
 			this.body = tileMap.getBox2DWorld().createDynamicBody(x, y, bounds.width, bounds.height);
+			System.out.println("DEBUG: Pirate created at " + x + ", " + y + " with body: " + (body != null ? "YES" : "NO"));
+		} else {
+			System.out.println("DEBUG: Pirate created at " + x + ", " + y + " but NO Box2D world!");
 		}
 		this.position.set(x, y);
 	}
 
 	public void update(float delta, Vector2 playerPos) {
 		if (dead) return;
+
+		// Set player position for attack AI
+		if (ai instanceof AttackAI) {
+			((AttackAI) ai).setPlayerPosition(playerPos);
+		}
+
 		facingRight = ai.update(delta, tileMap, position, bounds, body, facingRight, speed);
 		if (hitTimer > 0f) hitTimer -= delta;
-		float vx = (body != null) ? Math.abs(body.getLinearVelocity().x) : 0f;
-		EnemyAnimationManager.State anim = dead ? EnemyAnimationManager.State.DEAD : (hitTimer > 0f ? EnemyAnimationManager.State.HIT : (vx > 0.05f ? EnemyAnimationManager.State.RUN : EnemyAnimationManager.State.IDLE));
+
+		// Determine animation state
+		EnemyAnimationManager.State anim;
+		if (dead) {
+			anim = EnemyAnimationManager.State.DEAD;
+		} else if (hitTimer > 0f) {
+			anim = EnemyAnimationManager.State.HIT;
+		} else if (ai instanceof AttackAI && ((AttackAI) ai).isAttacking()) {
+			anim = EnemyAnimationManager.State.ATTACK;
+		} else if (ai instanceof AttackAI && ((AttackAI) ai).isPreparingAttack()) {
+			// Hiển thị IDLE khi chuẩn bị tấn công (có thể thay bằng animation khác)
+			anim = EnemyAnimationManager.State.IDLE;
+		} else {
+			float vx = (body != null) ? Math.abs(body.getLinearVelocity().x) : 0f;
+			anim = (vx > 0.05f ? EnemyAnimationManager.State.RUN : EnemyAnimationManager.State.IDLE);
+		}
+
 		animationManager.update(delta, anim);
 	}
 
@@ -66,6 +90,35 @@ public class EnemyBaldPirate {
 
 	public int getHealth() { return health; }
 
+	public boolean isAttacking() {
+		return ai instanceof AttackAI && ((AttackAI) ai).isAttacking();
+	}
+
+	public boolean canDamagePlayer(Vector2 playerPos, Rectangle playerBounds) {
+		// Chỉ gây damage khi đang tấn công thực sự (không phải khi chuẩn bị)
+		if (!isAttacking() || (ai instanceof AttackAI && !((AttackAI) ai).canDealDamage())) {
+			return false;
+		}
+
+		// Check if player is in attack range
+		float distance = position.dst(playerPos);
+		if (distance > 80f) { // Same as ATTACK_RANGE in AttackAI
+			return false;
+		}
+
+		// Check if player is in attack zone phía trước bot (chỉ gây damage khi player ở trong vùng attack)
+		if (ai instanceof AttackAI) {
+			boolean playerInAttackZone = ((AttackAI) ai).isPlayerInAttackZone(playerPos, position, facingRight, bounds);
+			return playerInAttackZone;
+		}
+
+		return true; // Fallback for other AI types
+	}
+
+	public boolean isPreparingAttack() {
+		return ai instanceof AttackAI && ((AttackAI) ai).isPreparingAttack();
+	}
+
 	public void applyBombs(java.util.List<Bomb> bombs) {
 		if (dead) return;
 		for (Bomb b : bombs) {
@@ -91,6 +144,10 @@ public class EnemyBaldPirate {
 				body = null;
 			}
 		}
+	}
+
+	public Body getBody() {
+		return body;
 	}
 }
 

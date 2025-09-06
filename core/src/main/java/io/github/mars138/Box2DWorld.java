@@ -57,7 +57,7 @@ public class Box2DWorld implements Disposable {
 				Vector2 n = wm.getNormal();
 				// Hướng pháp tuyến vào phía player
 				if (bodyB == playerBody) n.scl(-1f);
-				// Để Box2D tự xử lý tất cả va chạm - không can thiệp thêm
+				// Để Box2D tự xử lý tất cả va chạm - không can thiệp
 			}
 			@Override public void postSolve(Contact contact, ContactImpulse impulse) { }
 		});
@@ -110,8 +110,8 @@ public class Box2DWorld implements Disposable {
 		Body body = world.createBody(bodyDef);
 
 		PolygonShape tileShape = new PolygonShape();
-		float halfWidth = (tileSize / 2f) / PIXELS_PER_METER;
-		float halfHeight = (tileSize / 2f) / PIXELS_PER_METER;
+		float halfWidth = (tileSize / 2f - 1f) / PIXELS_PER_METER; // Giảm 1px để tránh va chạm sát
+		float halfHeight = (tileSize / 2f - 1f) / PIXELS_PER_METER; // Giảm 1px để tránh va chạm sát
 		tileShape.setAsBox(halfWidth, halfHeight);
 
 		FixtureDef fixtureDef = new FixtureDef();
@@ -139,7 +139,7 @@ public class Box2DWorld implements Disposable {
 		Body body = world.createBody(bodyDef);
 
 		PolygonShape shape = new PolygonShape();
-		shape.setAsBox((widthPixels / 2f) / PIXELS_PER_METER, (heightPixels / 2f) / PIXELS_PER_METER);
+		shape.setAsBox((widthPixels / 2f - 1f) / PIXELS_PER_METER, (heightPixels / 2f - 1f) / PIXELS_PER_METER);
 
 				FixtureDef fixtureDef = new FixtureDef();
 		fixtureDef.shape = shape;
@@ -164,8 +164,8 @@ public class Box2DWorld implements Disposable {
 		playerBody = world.createBody(bodyDef);
 
 		PolygonShape playerShape = new PolygonShape();
-		float halfWidth = (width * 0.38f) / PIXELS_PER_METER;   // narrower to avoid snagging on edges
-		float halfHeight = (height * 0.48f) / PIXELS_PER_METER; // slightly shorter to reduce corner catching
+		float halfWidth = (width * 0.35f) / PIXELS_PER_METER;   // Thu nhỏ hơn để tránh va chạm
+		float halfHeight = (height * 0.45f) / PIXELS_PER_METER; // Thu nhỏ hơn để tránh va chạm
 		playerShape.setAsBox(halfWidth, halfHeight);
 
 		FixtureDef fixtureDef = new FixtureDef();
@@ -193,9 +193,9 @@ public class Box2DWorld implements Disposable {
 		footShape.dispose();
 
 		// Improve collision handling across tile seams
-		playerBody.setBullet(true);
+		playerBody.setBullet(false); // Tắt bullet mode để tránh giật
 
-		playerBody.setLinearDamping(0.15f);
+		playerBody.setLinearDamping(0.05f); // Giảm damping
 		return playerBody;
 	}
 

@@ -12,7 +12,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 public class EnemyAnimationManager implements Disposable {
-	public enum State { IDLE, RUN, JUMP, FALL, HIT, DEAD }
+	public enum State { IDLE, RUN, JUMP, FALL, HIT, DEAD, ATTACK }
 
 	private final Map<State, Animation<TextureRegion>> animations = new EnumMap<>(State.class);
 	private final Map<State, TextureRegion[]> framesByState = new EnumMap<>(State.class);
@@ -32,6 +32,8 @@ public class EnemyAnimationManager implements Disposable {
 		loadAnimationIfExists(State.RUN, basePath + "2-Run/");
 		loadAnimationIfExists(State.JUMP, basePath + "4-Jump/");
 		loadAnimationIfExists(State.FALL, basePath + "5-Fall/");
+		// Load attack animation from 7-Attack folder
+		loadAnimationIfExists(State.ATTACK, basePath + "7-Attack/");
 		// Support both folder schemes across enemy sets
 		loadFirstAvailable(State.HIT, new String[]{ "9-Hit/", "8-Hit/" });
 		loadFirstAvailable(State.DEAD, new String[]{ "10-Dead Hit/", "9-Dead Hit/", "11-Dead Ground/" });
