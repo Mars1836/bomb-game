@@ -57,39 +57,7 @@ public class Box2DWorld implements Disposable {
 				Vector2 n = wm.getNormal();
 				// Hướng pháp tuyến vào phía player
 				if (bodyB == playerBody) n.scl(-1f);
-				// Nếu là tiếp xúc kiểu 'mặt đất' (normal hướng lên) nhưng KHÔNG phải FOOT => vô hiệu hóa để không leo bằng thân
-				if (n.y > 0.6f) {
-					if (DEBUG_PHYSICS) System.out.println("preSolve: disable non-FOOT upward contact (prevent torso climbing)");
-					contact.setEnabled(false);
-					return;
-				}
-				// Nếu va chạm gần ngang
-				if (Math.abs(n.x) > 0.6f && Math.abs(n.y) < 0.8f) {
-					Vector2 playerCenter = playerBody.getPosition();
-					Vector2[] points = wm.getPoints();
-					for (int i = 0; i < wm.getNumberOfContactPoints(); i++) {
-						Vector2 p = points[i];
-						if (DEBUG_PHYSICS) System.out.println("preSolve: side contact p=(" + p.x + "," + p.y + ") playerCenterY=" + playerCenter.y);
-						if (p.y > playerCenter.y) {
-							if (DEBUG_PHYSICS) System.out.println("preSolve: disable upper-body side contact");
-							contact.setEnabled(false);
-							return;
-						}
-					}
-					if (DEBUG_PHYSICS) System.out.println("preSolve: setFriction(0) for lower side contact");
-					contact.setFriction(0f);
-					// Apply a tiny separating velocity away from the wall to prevent micro-oscillation
-					try {
-						Vector2 vcur = playerBody.getLinearVelocity();
-						float push = (2.0f / PIXELS_PER_METER); // ~2 px/s
-						// n.x > 0 means wall is on player's right, push left (negative x)
-						float vx = vcur.x;
-						if (n.x > 0 && vx > -push) vx = -push;
-						if (n.x < 0 && vx < push) vx = push;
-						playerBody.setLinearVelocity(vx, vcur.y);
-						if (DEBUG_PHYSICS) System.out.println("preSolve: apply separation vx=" + vx + " n.x=" + n.x);
-					} catch (Exception ignore) {}
-				}
+				// Để Box2D tự xử lý tất cả va chạm - không can thiệp thêm
 			}
 			@Override public void postSolve(Contact contact, ContactImpulse impulse) { }
 		});
@@ -346,6 +314,7 @@ public class Box2DWorld implements Disposable {
 			playerBody.applyLinearImpulse(impulse, playerBody.getWorldCenter(), true);
 		}
 	}
+
 
 
 

@@ -116,7 +116,7 @@ public class TileMap implements Disposable {
 														// Collision logic for map3.tmx:
 						boolean isSolid = false;
 
-						// Collision logic based on actual map3.tmx structure
+						// Collision logic based on actual map structure
 						if (tileId >= 10 && tileId <= 42) {
 							// "set" tileset tiles (ID 10-42) - solid platforms
 							isSolid = true;
@@ -125,6 +125,9 @@ public class TileMap implements Disposable {
 							// carpet tiles (ID 43-46) - solid platforms
 							isSolid = true;
 							// solid carpet tile
+						} else if (tileId >= 50 && tileId <= 85) {
+							// tile1..tile9 variations (IDs 50-85) - treat as solid bricks
+							isSolid = true;
 						}
 						// Non-solid decorative objects (ID 1-9): tile-up, barrel, bottles, chair, skull, table, windows
 						// All other tiles are non-solid (can walk through):
