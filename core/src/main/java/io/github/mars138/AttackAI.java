@@ -55,6 +55,7 @@ public class AttackAI implements BotAI {
 			if (attackTimer <= 0f) {
 				isAttacking = false;
 				attackCooldown = ATTACK_COOLDOWN;
+				System.out.println("DEBUG: Bot FINISHED ATTACK! Bot at " + position.x + ", " + position.y + " | Cooldown: " + attackCooldown);
 				// Bot có thể di chuyển bình thường ngay sau khi tung đòn xong
 			}
 		}
@@ -99,7 +100,8 @@ public class AttackAI implements BotAI {
 							   " | PlayerInFront: " + playerInFront +
 							   " | AttackCooldown: " + attackCooldown +
 							   " | IsAttacking: " + isAttacking +
-							   " | IsPreparing: " + isPreparingAttack);
+							   " | IsPreparing: " + isPreparingAttack +
+							   " | AttackDelayTimer: " + attackDelayTimer);
 			debugTimer = 0f;
 		}
 
