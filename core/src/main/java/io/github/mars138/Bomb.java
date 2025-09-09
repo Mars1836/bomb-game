@@ -43,6 +43,7 @@ public class Bomb implements Disposable {
     private final Object owner; // who placed this bomb (player or enemy); used for friendly-fire rules
     private Body body; // optional Box2D body for physics fall/inertia
     private Box2DWorld box2DWorld; // Reference to physics world for explosion effects
+    private boolean hasHitGround = false; // Track if bomb has hit ground
 
     public Bomb(float x, float y) {
         this(x, y, null, null, 0f, 0f);
@@ -118,6 +119,23 @@ public class Bomb implements Disposable {
             float py = wp.y * 64f - BOMB_SIZE / 2f;
             position.set(px, py);
             bounds.setPosition(px, py);
+
+            // Check velocity for force stop
+            Vector2 velocity = body.getLinearVelocity();
+
+            // Debug: Log velocity để xem ma sát có hoạt động không
+            if (velocity.len() > 0.01f) {
+                System.out.println("Bomb velocity: " + velocity.len() + " m/s");
+            }
+
+            // Force stop bomb khi velocity rất nhỏ (cho phép nảy trước đó)
+            if (velocity.len() < 0.2f) {
+                body.setLinearVelocity(0f, 0f);
+                body.setAngularVelocity(0f);
+                // Chuyển thành StaticBody để dừng hoàn toàn
+                body.setType(com.badlogic.gdx.physics.box2d.BodyDef.BodyType.StaticBody);
+                System.out.println("Bomb stopped at velocity: " + velocity.len() + " m/s");
+            }
         }
 
         switch (currentState) {

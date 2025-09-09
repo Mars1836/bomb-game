@@ -55,7 +55,7 @@ public class AttackAI implements BotAI {
 			if (attackTimer <= 0f) {
 				isAttacking = false;
 				attackCooldown = ATTACK_COOLDOWN;
-				System.out.println("DEBUG: Bot FINISHED ATTACK! Bot at " + position.x + ", " + position.y + " | Cooldown: " + attackCooldown);
+				// Attack finished
 				// Bot có thể di chuyển bình thường ngay sau khi tung đòn xong
 			}
 		}
@@ -90,26 +90,14 @@ public class AttackAI implements BotAI {
 		boolean playerInAttackZone = isPlayerInAttackZone(playerPos, position, facingRight, bounds);
 		boolean playerInFront = (facingRight && playerPos.x > position.x) || (!facingRight && playerPos.x < position.x);
 
-		// Debug: Log điều kiện tấn công (1 lần mỗi giây)
-		if (distance < 100f && debugTimer >= 1.0f) { // Chỉ log khi player gần bot và mỗi giây
-			System.out.println("DEBUG: Attack conditions - Bot at " + position.x + ", " + position.y +
-							   " | Player at " + playerPos.x + ", " + playerPos.y +
-							   " | Facing: " + (facingRight ? "RIGHT" : "LEFT") +
-							   " | SameLevel: " + sameLevel + " (height diff: " + heightDifference + ")" +
-							   " | InAttackZone: " + playerInAttackZone +
-							   " | PlayerInFront: " + playerInFront +
-							   " | AttackCooldown: " + attackCooldown +
-							   " | IsAttacking: " + isAttacking +
-							   " | IsPreparing: " + isPreparingAttack +
-							   " | AttackDelayTimer: " + attackDelayTimer);
-			debugTimer = 0f;
-		}
+			// Debug timer for potential future use
+			if (debugTimer >= 1.0f) {
+				debugTimer = 0f;
+			}
 
 		if (playerInAttackZone && playerInFront && sameLevel && attackCooldown <= 0f && !isAttacking && !isPreparingAttack) {
 			// Bot đã ở trong vùng attack zone và đã quay mặt đúng hướng, bắt đầu tấn công
-			System.out.println("DEBUG: Bot STARTING ATTACK! Bot at " + position.x + ", " + position.y +
-							   " | Facing: " + (facingRight ? "RIGHT" : "LEFT") +
-							   " | Player at " + playerPos.x + ", " + playerPos.y);
+			// Bot starting attack
 
 			// Bot đứng yên 2s trước khi tung đòn
 			isPreparingAttack = true;
@@ -172,17 +160,7 @@ public class AttackAI implements BotAI {
 				if (body != null) {
 					body.setLinearVelocity(0, body.getLinearVelocity().y);
 				}
-				// Debug: Log why not moving (1 lần mỗi giây)
-				if (debugTimer >= 1.0f) {
-					if (distance > DETECTION_RANGE) {
-						System.out.println("DEBUG: Bot at " + position.x + ", " + position.y + " | NOT MOVING - too far (distance: " + distance + ", detection: " + DETECTION_RANGE + ")");
-					} else if (!sameLevel) {
-						System.out.println("DEBUG: Bot at " + position.x + ", " + position.y + " | NOT MOVING - different level (height diff: " + heightDifference + ")");
-					} else if (playerInAttackZone) {
-						System.out.println("DEBUG: Bot at " + position.x + ", " + position.y + " | NOT MOVING - in attack zone, ready to attack!");
-					}
-					debugTimer = 0f;
-				}
+					// Bot not moving - various reasons
 			}
 		}
 

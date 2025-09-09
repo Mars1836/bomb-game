@@ -116,8 +116,8 @@ public class Box2DWorld implements Disposable {
 
 		FixtureDef fixtureDef = new FixtureDef();
 		fixtureDef.shape = tileShape;
-		fixtureDef.friction = 0.8f; // higher ground friction so objects grip and stop sliding
-		fixtureDef.restitution = 0.0f;
+		fixtureDef.friction = 5.0f; // extremely high ground friction so objects grip and stop sliding
+		fixtureDef.restitution = 0.3f; // Độ nảy vừa phải cho tile
 		filterSet(fixtureDef.filter, CATEGORY_TILE, (short)(CATEGORY_PLAYER | CATEGORY_ENEMY | CATEGORY_FOOT | CATEGORY_BOMB | CATEGORY_DYNAMIC));
 		// Tile collision: categoryBits=1, maskBits=63 (ALL categories)
 		body.createFixture(fixtureDef);
@@ -143,8 +143,8 @@ public class Box2DWorld implements Disposable {
 
 				FixtureDef fixtureDef = new FixtureDef();
 		fixtureDef.shape = shape;
-		fixtureDef.friction = 0.8f;
-		fixtureDef.restitution = 0.0f;
+		fixtureDef.friction = 5.0f; // extremely high ground friction
+		fixtureDef.restitution = 0.3f; // Độ nảy vừa phải cho tile
 		filterSet(fixtureDef.filter, CATEGORY_TILE, (short)(CATEGORY_PLAYER | CATEGORY_ENEMY | CATEGORY_FOOT | CATEGORY_BOMB));
 
 		body.createFixture(fixtureDef);
@@ -246,16 +246,16 @@ public class Box2DWorld implements Disposable {
 
 		FixtureDef fixtureDef = new FixtureDef();
 		fixtureDef.shape = shape;
-		fixtureDef.friction = 0.6f;
-		fixtureDef.restitution = 0.4f; // reduce bounce so it settles quicker
-		fixtureDef.density = 1.0f;
+		fixtureDef.friction = 100.0f; // Ma sát cực cao để bomb dừng lại nhanh
+		fixtureDef.restitution = 0.4f; // Độ nảy vừa phải để nảy mượt
+		fixtureDef.density = 1.5f; // Khối lượng vừa phải
 		// Bombs collide only with tiles; can overlap actors
 		filterSet(fixtureDef.filter, CATEGORY_BOMB, CATEGORY_TILE);
 		body.createFixture(fixtureDef);
 		shape.dispose();
 
-		body.setLinearDamping(0.06f);   // slow down translation faster
-		body.setAngularDamping(0.2f);   // slow down rotation faster
+		body.setLinearDamping(0.1f);   // Damping thấp để bomb nảy tự nhiên
+		body.setAngularDamping(0.2f);   // Damping xoay thấp
 		body.setBullet(true); // prevent tunneling on fast throws
 		body.setLinearVelocity(initialVelXPixelsPerSec / PIXELS_PER_METER, initialVelYPixelsPerSec / PIXELS_PER_METER);
 		return body;

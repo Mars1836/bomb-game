@@ -52,7 +52,7 @@ public class Player {
 	private boolean isChargingBomb = false;
 	private float bombCharge01 = 0f; // 0..1 progress
 	private static final float BOMB_CHARGE_TIME = 0.8f; // seconds to full charge
-	private static final float BOMB_MIN_SPEED = 300f;  // px/s
+	private static final float BOMB_MIN_SPEED = 100f;  // px/s - lực ném nhẹ khi bấm 1 nhịp
 	private static final float BOMB_MAX_SPEED = 900f;  // px/s
 	private static final float BOMB_THROW_ANGLE_DEG = 35f; // upward throw angle
 	private static TextureRegion[] chargeBarFrames; // 11 frames (1..11)
@@ -187,7 +187,7 @@ public class Player {
 		}
 		// Quick tap (mobile) minimal throw if not charging
 		if (placeBombPressed && bombCooldown <= 0 && !isChargingBomb) {
-			bombCharge01 = 0.1f;
+			bombCharge01 = 0.05f; // Giảm charge để lực ném nhẹ hơn
 			throwChargedBomb();
 			placeBombPressed = false;
 		}
