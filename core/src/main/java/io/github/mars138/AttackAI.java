@@ -19,6 +19,13 @@ public class AttackAI implements BotAI {
 	private Vector2 lastPlayerPos = new Vector2();
 	private float debugTimer = 0f; // Timer for debug logs
 
+	// Detection hysteresis: require 1s in range to acquire, 2s out of range to lose
+	private boolean detected = false;
+	private float detectAcquireTimer = 0f;
+	private float detectLoseTimer = 0f;
+	private static final float DETECT_ACQUIRE_TIME = 1.0f;
+	private static final float DETECT_LOSE_TIME = 2.0f;
+
 	@Override
 	public boolean update(float delta, TileMap tileMap, Vector2 position, Rectangle bounds, Body body, boolean facingRight, float speed) {
 		// Get player position from GameScreen (we'll need to pass this in)
@@ -41,6 +48,53 @@ public class AttackAI implements BotAI {
 		float heightDifference = Math.abs(playerPos.y - position.y);
 		boolean sameLevel = heightDifference <= Math.max(20f, bounds.height * 0.6f);
 
+		// Update detection state with hysteresis (requires in-range AND same-level to acquire)
+		boolean inDetectRange = distance <= DETECTION_RANGE;
+		boolean canAcquire = inDetectRange && sameLevel;
+		if (canAcquire) {
+			// Reset lose timer; count up acquire time while eligible
+			detectLoseTimer = 0f;
+			if (!detected) {
+				detectAcquireTimer += delta;
+				if (detectAcquireTimer >= DETECT_ACQUIRE_TIME) {
+					detected = true;
+					detectAcquireTimer = 0f;
+				}
+			}
+		} else {
+			// Not eligible to acquire this frame
+			detectAcquireTimer = 0f;
+			if (detected) {
+				// Count lose time when out of range or not same-level
+				detectLoseTimer += delta;
+				if (detectLoseTimer >= DETECT_LOSE_TIME) {
+					detected = false;
+					detectLoseTimer = 0f;
+					// Stop any ongoing attack/prep when detection is lost
+					isPreparingAttack = false;
+					isAttacking = false;
+					if (body != null) {
+						body.setLinearVelocity(0, body.getLinearVelocity().y);
+					}
+				}
+			}
+		}
+
+		// If not detected yet, ensure the bot does not drift/move
+		if (!detected) {
+			if (body != null) {
+				body.setLinearVelocity(0, body.getLinearVelocity().y);
+			}
+		}
+
+		// Update detection state with hysteresis (already computed below)
+
+		// Face the player as early as possible so attack checks use latest orientation
+		boolean shouldFaceRightEarly = playerPos.x > position.x;
+		if (shouldFaceRightEarly != facingRight) {
+			facingRight = shouldFaceRightEarly;
+		}
+
 		// Update timers
 		if (attackCooldown > 0f) {
 			attackCooldown -= delta;
@@ -61,7 +115,8 @@ public class AttackAI implements BotAI {
 			boolean zoneWhileAttacking = isPlayerInAttackZone(playerPos, position, facingRight, bounds);
 			float botCenterXWhile = position.x + bounds.width * 0.5f;
 			boolean frontWhileAttacking = (facingRight && playerPos.x > botCenterXWhile) || (!facingRight && playerPos.x < botCenterXWhile);
-			if (!sameLevel || !zoneWhileAttacking || !frontWhileAttacking) {
+			boolean closeEnoughWhileAttacking = position.dst(playerPos) <= ATTACK_RANGE;
+			if (!sameLevel || !zoneWhileAttacking || !frontWhileAttacking || !closeEnoughWhileAttacking) {
 				isAttacking = false;
 				attackTimer = 0f;
 				attackCooldown = Math.max(attackCooldown, 0.3f);
@@ -76,14 +131,7 @@ public class AttackAI implements BotAI {
 
 		// distance and sameLevel already computed above
 
-		// Always face the player when on same level (even while preparing/attacking)
-		if (sameLevel) {
-			boolean shouldFaceRight = playerPos.x > position.x;
-			// Luôn quay mặt về phía player khi di chuyển
-			if (shouldFaceRight != facingRight) {
-				facingRight = shouldFaceRight;
-			}
-		}
+		// facing already updated earlier above to avoid stale direction during attack checks
 
 
 		// Nếu đang chuẩn bị tấn công, không thể hủy hoặc chuyển hướng
@@ -92,7 +140,8 @@ public class AttackAI implements BotAI {
 			boolean prepZone = isPlayerInAttackZone(playerPos, position, facingRight, bounds);
 			float prepCenterX = position.x + bounds.width * 0.5f;
 			boolean prepFront = (facingRight && playerPos.x > prepCenterX) || (!facingRight && playerPos.x < prepCenterX);
-			if (!sameLevel || !prepZone || !prepFront) {
+			boolean prepCloseEnough = position.dst(playerPos) <= ATTACK_RANGE;
+			if (!detected || !sameLevel || !prepZone || !prepFront || !prepCloseEnough) {
 				isPreparingAttack = false;
 				attackDelayTimer = 0f;
 				attackCooldown = Math.max(attackCooldown, 0.2f); // small cooldown to avoid spam
@@ -116,7 +165,8 @@ public class AttackAI implements BotAI {
 				debugTimer = 0f;
 			}
 
-		if (playerInAttackZone && playerInFront && sameLevel && attackCooldown <= 0f && !isAttacking && !isPreparingAttack) {
+		boolean closeEnoughToStart = distance <= ATTACK_RANGE;
+		if (detected && playerInAttackZone && playerInFront && sameLevel && closeEnoughToStart && attackCooldown <= 0f && !isAttacking && !isPreparingAttack) {
 			// Bot đã ở trong vùng attack zone và đã quay mặt đúng hướng, bắt đầu tấn công
 			// Bot starting attack
 
@@ -133,7 +183,7 @@ public class AttackAI implements BotAI {
 		}
 
 		// Movement logic (có thể di chuyển bình thường sau khi tung đòn xong)
-		if (!isAttacking && !isPreparingAttack) {
+		if (detected && !isAttacking && !isPreparingAttack) {
 			// Bot sẽ di chuyển nếu player trong tầm detection VÀ cùng độ cao VÀ (chưa ở trong vùng attack zone HOẶC chưa quay mặt đúng hướng)
 			if (distance <= DETECTION_RANGE && sameLevel && (!playerInAttackZone || !playerInFront)) {
 				// Move towards player
