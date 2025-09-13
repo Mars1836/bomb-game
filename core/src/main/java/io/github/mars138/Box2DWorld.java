@@ -117,7 +117,7 @@ public class Box2DWorld implements Disposable {
 		FixtureDef fixtureDef = new FixtureDef();
 		fixtureDef.shape = tileShape;
 		fixtureDef.friction = 5.0f; // extremely high ground friction so objects grip and stop sliding
-		fixtureDef.restitution = 0.3f; // Độ nảy vừa phải cho tile
+		fixtureDef.restitution = 0.0f; // No bounce for ground tiles to avoid jump stacking
 		filterSet(fixtureDef.filter, CATEGORY_TILE, (short)(CATEGORY_PLAYER | CATEGORY_ENEMY | CATEGORY_FOOT | CATEGORY_BOMB | CATEGORY_DYNAMIC));
 		// Tile collision: categoryBits=1, maskBits=63 (ALL categories)
 		body.createFixture(fixtureDef);
@@ -144,7 +144,7 @@ public class Box2DWorld implements Disposable {
 				FixtureDef fixtureDef = new FixtureDef();
 		fixtureDef.shape = shape;
 		fixtureDef.friction = 5.0f; // extremely high ground friction
-		fixtureDef.restitution = 0.3f; // Độ nảy vừa phải cho tile
+		fixtureDef.restitution = 0.0f; // No bounce for ground tiles to avoid jump stacking
 		filterSet(fixtureDef.filter, CATEGORY_TILE, (short)(CATEGORY_PLAYER | CATEGORY_ENEMY | CATEGORY_FOOT | CATEGORY_BOMB));
 
 		body.createFixture(fixtureDef);

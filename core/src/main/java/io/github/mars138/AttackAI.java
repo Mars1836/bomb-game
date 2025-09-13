@@ -36,6 +36,11 @@ public class AttackAI implements BotAI {
 		// float debugDistance = position.dst(playerPos);
 		// System.out.println("DEBUG: AttackAI - Bot at " + position.x + ", " + position.y + " | Player at " + playerPos.x + ", " + playerPos.y + " | Distance: " + debugDistance);
 
+		// Precompute distance and same-level status for this frame
+		float distance = position.dst(playerPos);
+		float heightDifference = Math.abs(playerPos.y - position.y);
+		boolean sameLevel = heightDifference <= Math.max(20f, bounds.height * 0.6f);
+
 		// Update timers
 		if (attackCooldown > 0f) {
 			attackCooldown -= delta;
@@ -52,6 +57,15 @@ public class AttackAI implements BotAI {
 		}
 		if (isAttacking) {
 			attackTimer -= delta;
+			// Abort attack early if player no longer valid target (behind/out of zone/not same level)
+			boolean zoneWhileAttacking = isPlayerInAttackZone(playerPos, position, facingRight, bounds);
+			float botCenterXWhile = position.x + bounds.width * 0.5f;
+			boolean frontWhileAttacking = (facingRight && playerPos.x > botCenterXWhile) || (!facingRight && playerPos.x < botCenterXWhile);
+			if (!sameLevel || !zoneWhileAttacking || !frontWhileAttacking) {
+				isAttacking = false;
+				attackTimer = 0f;
+				attackCooldown = Math.max(attackCooldown, 0.3f);
+			}
 			if (attackTimer <= 0f) {
 				isAttacking = false;
 				attackCooldown = ATTACK_COOLDOWN;
@@ -60,15 +74,10 @@ public class AttackAI implements BotAI {
 			}
 		}
 
-		// Calculate distance to player
-		float distance = position.dst(playerPos);
+		// distance and sameLevel already computed above
 
-		// Check if player is at similar height (same level)
-		float heightDifference = Math.abs(playerPos.y - position.y);
-		boolean sameLevel = heightDifference <= 20f; // Player phải ở cùng độ cao (trong vòng 20px)
-
-		// Face the player (chỉ khi không đang chuẩn bị tấn công hoặc đang tấn công VÀ cùng độ cao)
-		if (!isPreparingAttack && !isAttacking && sameLevel) {
+		// Always face the player when on same level (even while preparing/attacking)
+		if (sameLevel) {
 			boolean shouldFaceRight = playerPos.x > position.x;
 			// Luôn quay mặt về phía player khi di chuyển
 			if (shouldFaceRight != facingRight) {
@@ -79,16 +88,28 @@ public class AttackAI implements BotAI {
 
 		// Nếu đang chuẩn bị tấn công, không thể hủy hoặc chuyển hướng
 		if (isPreparingAttack) {
-			// Bot đứng yên và không thể chuyển hướng
-			if (body != null) {
-				body.setLinearVelocity(0, body.getLinearVelocity().y);
+			// Cancel preparation if conditions are no longer valid
+			boolean prepZone = isPlayerInAttackZone(playerPos, position, facingRight, bounds);
+			float prepCenterX = position.x + bounds.width * 0.5f;
+			boolean prepFront = (facingRight && playerPos.x > prepCenterX) || (!facingRight && playerPos.x < prepCenterX);
+			if (!sameLevel || !prepZone || !prepFront) {
+				isPreparingAttack = false;
+				attackDelayTimer = 0f;
+				attackCooldown = Math.max(attackCooldown, 0.2f); // small cooldown to avoid spam
+			} else {
+				// Bot đứng yên trong lúc chuẩn bị
+				if (body != null) {
+					body.setLinearVelocity(0, body.getLinearVelocity().y);
+				}
+				return facingRight;
 			}
-			return facingRight; // Giữ nguyên hướng ban đầu
 		}
 
 		// Attack logic - chỉ tấn công khi đã ở trong vùng attack zone VÀ đã quay mặt đúng hướng VÀ cùng độ cao
 		boolean playerInAttackZone = isPlayerInAttackZone(playerPos, position, facingRight, bounds);
-		boolean playerInFront = (facingRight && playerPos.x > position.x) || (!facingRight && playerPos.x < position.x);
+		// Use bot center for more reliable front/behind detection
+		float botCenterX = position.x + bounds.width * 0.5f;
+		boolean playerInFront = (facingRight && playerPos.x > botCenterX) || (!facingRight && playerPos.x < botCenterX);
 
 			// Debug timer for potential future use
 			if (debugTimer >= 1.0f) {
@@ -116,19 +137,21 @@ public class AttackAI implements BotAI {
 			// Bot sẽ di chuyển nếu player trong tầm detection VÀ cùng độ cao VÀ (chưa ở trong vùng attack zone HOẶC chưa quay mặt đúng hướng)
 			if (distance <= DETECTION_RANGE && sameLevel && (!playerInAttackZone || !playerInFront)) {
 				// Move towards player
-				float desiredXVel = (facingRight ? speed : -speed);
+				// Move in the direction of the player explicitly
+				float desiredXVel = (playerPos.x > position.x ? speed : -speed);
 
 				// Check for obstacles
-				float probeX = position.x + (facingRight ? bounds.width + 2f : -2f);
+				boolean movingRight = desiredXVel >= 0f;
+				float probeX = position.x + (movingRight ? bounds.width + 2f : -2f);
 				float feetY = position.y + 2f;
 				boolean wallAhead = tileMap.isSolidAtPixel(probeX, feetY) || tileMap.isSolidAtPixel(probeX, feetY + bounds.height * 0.5f);
 
 				// More lenient ground detection - check multiple points
-				float groundProbeX = position.x + (facingRight ? bounds.width + 2f : -2f);
+				float groundProbeX = position.x + (movingRight ? bounds.width + 2f : -2f);
 				float groundProbeY = position.y - 2f;
 				boolean groundAhead = tileMap.isSolidAtPixel(groundProbeX, groundProbeY) ||
-									  tileMap.isSolidAtPixel(groundProbeX + (facingRight ? 16f : -16f), groundProbeY) ||
-									  tileMap.isSolidAtPixel(groundProbeX + (facingRight ? 32f : -32f), groundProbeY);
+								  tileMap.isSolidAtPixel(groundProbeX + (movingRight ? 16f : -16f), groundProbeY) ||
+								  tileMap.isSolidAtPixel(groundProbeX + (movingRight ? 32f : -32f), groundProbeY);
 
 				// Debug: Log obstacle detection (commented out to reduce spam)
 				// if (debugTimer >= 1.0f) {

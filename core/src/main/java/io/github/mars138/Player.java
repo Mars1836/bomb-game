@@ -112,6 +112,9 @@ public class Player {
 		if (xVel < 0) facingRight = false; else if (xVel > 0) facingRight = true;
 		if (tileMap != null && tileMap.getBox2DWorld() != null) {
 			if (jumpPressed && isOnGround && canJump) {
+				// Reset vertical velocity before jump to prevent stacking higher jumps
+				Vector2 currVelReset = tileMap.getBox2DWorld().getPlayerVelocity();
+				tileMap.getBox2DWorld().setPlayerVelocity(currVelReset.x, 0f);
 				tileMap.getBox2DWorld().applyPlayerImpulse(0, jumpForce);
 				isOnGround = false;
 				jumpPressed = false;
