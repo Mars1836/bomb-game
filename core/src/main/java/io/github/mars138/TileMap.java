@@ -34,6 +34,7 @@ public class TileMap implements Disposable {
 	private Float enemyBaldPirateSpawnY = null;
 	private java.util.List<com.badlogic.gdx.math.Vector2> enemyCucumberSpawns = new java.util.ArrayList<>();
 	private java.util.List<com.badlogic.gdx.math.Vector2> enemyBaldPirateSpawns = new java.util.ArrayList<>();
+	private java.util.List<com.badlogic.gdx.math.Vector2> enemyWhaleSpawns = new java.util.ArrayList<>();
 
 	public TileMap() {
 		box2DWorld = new Box2DWorld();
@@ -92,6 +93,8 @@ public class TileMap implements Disposable {
 			findAndClearPlayerSpawn();
 			// Detect enemy spawns and clear them from the map render
 			findAndClearEnemySpawns();
+			// Detect whale spawns from object layers if present
+			findWhaleObjectSpawns();
 
 		} catch (Exception e) {
 			throw e;
@@ -209,6 +212,33 @@ public class TileMap implements Disposable {
 					enemyBaldPirateSpawns.add(new com.badlogic.gdx.math.Vector2(pixelCenterX, pixelCenterY));
 					cell.setTile(null);
 					// enemy bald pirate spawn
+				}
+				// EnemyWhale tileset starts at firstgid=86 (see TMX). Use tile ID 86 as whale spawn
+				else if (tileId == 86) {
+					float pixelCenterX = x * TILE_SIZE + TILE_SIZE / 2f + offsetX;
+					float pixelCenterY = y * TILE_SIZE + TILE_SIZE / 2f + offsetY;
+					enemyWhaleSpawns.add(new com.badlogic.gdx.math.Vector2(pixelCenterX, pixelCenterY));
+					cell.setTile(null);
+					// enemy whale spawn
+				}
+			}
+		}
+	}
+
+	// Look for object layers that define whale spawn positions
+	private void findWhaleObjectSpawns() {
+		if (tiledMap == null) return;
+		for (com.badlogic.gdx.maps.MapLayer layer : tiledMap.getLayers()) {
+			String name = layer.getName() != null ? layer.getName().toLowerCase() : "";
+			if (!(name.contains("whale"))) continue;
+			if (layer.getObjects() == null) continue;
+			for (com.badlogic.gdx.maps.MapObject obj : layer.getObjects()) {
+				if (obj instanceof com.badlogic.gdx.maps.objects.RectangleMapObject) {
+					com.badlogic.gdx.maps.objects.RectangleMapObject r = (com.badlogic.gdx.maps.objects.RectangleMapObject) obj;
+					com.badlogic.gdx.math.Rectangle rect = r.getRectangle();
+					float cx = rect.x + rect.width / 2f;
+					float cy = rect.y + rect.height / 2f;
+					enemyWhaleSpawns.add(new com.badlogic.gdx.math.Vector2(cx, cy));
 				}
 			}
 		}
@@ -334,6 +364,7 @@ public class TileMap implements Disposable {
 
 	public java.util.List<com.badlogic.gdx.math.Vector2> getEnemyCucumberSpawns() { return enemyCucumberSpawns; }
 	public java.util.List<com.badlogic.gdx.math.Vector2> getEnemyBaldPirateSpawns() { return enemyBaldPirateSpawns; }
+	public java.util.List<com.badlogic.gdx.math.Vector2> getEnemyWhaleSpawns() { return enemyWhaleSpawns; }
 
 
 	public String getLayerOffset() {

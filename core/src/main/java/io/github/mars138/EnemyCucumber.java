@@ -16,7 +16,7 @@ public class EnemyCucumber {
 	private Body body;
 
 	private boolean facingRight = true;
-	private float speed = 120f;
+	private float speed = 180f; // increased by 1.5x
 	private int health = 100;
 	private boolean dead = false;
 	private java.util.Set<Bomb> damagedBy = new java.util.HashSet<>();

@@ -33,6 +33,7 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     private TileMap tileMap;
     private ArrayList<EnemyCucumber> cucumbers = new ArrayList<>();
     private ArrayList<EnemyBaldPirate> pirates = new ArrayList<>();
+    private ArrayList<EnemyWhale> whales = new ArrayList<>();
     private float gameTime = 0f;
     private float enemyAttackCooldown = 0f;
     private OrthographicCamera camera;
@@ -41,9 +42,13 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     private Viewport uiViewport;
     private Stage uiStage;
     private Skin uiSkin;
-    private TextButton btnLeft, btnRight, btnJump, btnBomb;
+    private TextButton btnLeft, btnRight, btnJump, btnBomb, btnPause;
+    private boolean isPaused = false;
+    private com.badlogic.gdx.scenes.scene2d.ui.Table pauseTable;
+    private boolean isGameOver = false;
+    private com.badlogic.gdx.scenes.scene2d.ui.Table gameOverTable;
     private ArrayList<Texture> uiDisposables = new ArrayList<>();
-    private int mobileBtnSize = 140; // diameter of circular buttons
+    private int mobileBtnSize = 200; // diameter of circular buttons (increased for mobile)
 
     public GameScreen() {
         // Create render tools
@@ -85,6 +90,7 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         btnRight = new TextButton(">", roundStyle);
         btnJump = new TextButton("JUMP", roundStyle);
         btnBomb = new TextButton("BOMB", roundStyle);
+        btnPause = new TextButton("Pause", roundStyle);
 
         // Left cluster (bottom-left)
         Table leftTable = new Table();
@@ -102,6 +108,13 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         rightTable.row();
         rightTable.add(btnBomb).width(mobileBtnSize).height(mobileBtnSize).pad(10);
         uiStage.addActor(rightTable);
+
+        // Pause button (top-right small)
+        com.badlogic.gdx.scenes.scene2d.ui.Table pauseBtnTable = new com.badlogic.gdx.scenes.scene2d.ui.Table();
+        pauseBtnTable.setFillParent(true);
+        pauseBtnTable.top().right().pad(10);
+        pauseBtnTable.add(btnPause).width(mobileBtnSize * 0.6f).height(mobileBtnSize * 0.6f);
+        uiStage.addActor(pauseBtnTable);
 
         // Input listeners (press/hold behavior)
         btnLeft.addListener(new ClickListener() {
@@ -131,6 +144,71 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         btnBomb.addListener(new ClickListener() {
             @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
                 player.pressTouchBomb();
+                return true;
+            }
+            @Override public void touchUp(InputEvent event, float x, float y, int pointer, int button) {
+                player.releaseTouchBomb();
+            }
+        });
+
+        btnPause.addListener(new ClickListener() {
+            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                isPaused = true;
+                if (pauseTable != null) pauseTable.setVisible(true);
+                return true;
+            }
+        });
+        // Build a simple pause overlay with Cancel (resume) and Exit (to menu)
+        pauseTable = new com.badlogic.gdx.scenes.scene2d.ui.Table();
+        pauseTable.setFillParent(true);
+        pauseTable.setVisible(false);
+        uiStage.addActor(pauseTable);
+
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton btnCancel = new com.badlogic.gdx.scenes.scene2d.ui.TextButton("Resume", roundStyle);
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton btnExitMenu = new com.badlogic.gdx.scenes.scene2d.ui.TextButton("Exit to Menu", roundStyle);
+
+        pauseTable.center();
+        pauseTable.add(btnCancel).width(mobileBtnSize * 1.6f).height(mobileBtnSize * 0.8f).pad(10); pauseTable.row();
+        pauseTable.add(btnExitMenu).width(mobileBtnSize * 1.6f).height(mobileBtnSize * 0.8f).pad(10);
+
+        btnCancel.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
+            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                isPaused = false;
+                pauseTable.setVisible(false);
+                return true;
+            }
+        });
+        btnExitMenu.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
+            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                isPaused = false;
+                pauseTable.setVisible(false);
+                ((Main) Gdx.app.getApplicationListener()).setScreen(new MenuScreen());
+                return true;
+            }
+        });
+
+        // Build Game Over overlay (hidden by default)
+        gameOverTable = new com.badlogic.gdx.scenes.scene2d.ui.Table();
+        gameOverTable.setFillParent(true);
+        gameOverTable.setVisible(false);
+        uiStage.addActor(gameOverTable);
+
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton btnPlayAgain = new com.badlogic.gdx.scenes.scene2d.ui.TextButton("Play Again", roundStyle);
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton btnGoMenu = new com.badlogic.gdx.scenes.scene2d.ui.TextButton("Exit to Menu", roundStyle);
+
+        gameOverTable.center();
+        gameOverTable.add(btnPlayAgain).width(mobileBtnSize * 1.8f).height(mobileBtnSize * 0.9f).pad(12); gameOverTable.row();
+        gameOverTable.add(btnGoMenu).width(mobileBtnSize * 1.8f).height(mobileBtnSize * 0.9f).pad(12);
+
+        btnPlayAgain.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
+            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                ((Main) Gdx.app.getApplicationListener()).setScreen(new GameScreen());
+                return true;
+            }
+        });
+        btnGoMenu.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
+            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                ((Main) Gdx.app.getApplicationListener()).setScreen(new MenuScreen());
                 return true;
             }
         });
@@ -195,6 +273,35 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             float enemyBaldPirateCenterY = tileMap.hasEnemyBaldPirateSpawn() ? tileMap.getEnemyBaldPirateSpawnCenterY() : playerCenterY;
             pirates.add(new EnemyBaldPirate(enemyBaldPirateCenterX - 32f, enemyBaldPirateCenterY - 32f, tileMap));
         }
+
+        // Spawn whales using existing map spawns similar to other enemies
+        java.util.List<com.badlogic.gdx.math.Vector2> whaleSpawns = tileMap.getEnemyWhaleSpawns();
+        if (whaleSpawns != null && !whaleSpawns.isEmpty()) {
+            for (com.badlogic.gdx.math.Vector2 p : whaleSpawns) {
+                if (tileMap.isValidSpawnPosition(p.x, p.y)) {
+                    whales.add(new EnemyWhale(p.x - 32f, p.y - 32f, tileMap));
+                }
+            }
+        } else if (pirateSpawns != null && !pirateSpawns.isEmpty()) {
+            // fallback to pirate spawns if whale spawns not defined
+            for (com.badlogic.gdx.math.Vector2 p : pirateSpawns) {
+                if (tileMap.isValidSpawnPosition(p.x, p.y)) {
+                    whales.add(new EnemyWhale(p.x - 32f, p.y - 32f, tileMap));
+                }
+            }
+        } else if (cucumberSpawns != null && !cucumberSpawns.isEmpty()) {
+            // fallback to cucumber spawns
+            for (com.badlogic.gdx.math.Vector2 p : cucumberSpawns) {
+                if (tileMap.isValidSpawnPosition(p.x, p.y)) {
+                    whales.add(new EnemyWhale(p.x - 32f, p.y - 32f, tileMap));
+                }
+            }
+        } else {
+            // Fallback: one whale near player (right side)
+            float whaleX = playerCenterX + 400f;
+            float whaleY = playerCenterY;
+            whales.add(new EnemyWhale(whaleX - 32f, whaleY - 32f, tileMap));
+        }
     }
 
     @Override
@@ -217,25 +324,38 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
         // Update game logic
         // Step physics once per frame via TileMap's world
-        if (tileMap.getBox2DWorld() != null) { // guard if world failed to init
-            tileMap.getBox2DWorld().update(delta);
+        if (!isPaused) {
+            if (tileMap.getBox2DWorld() != null) { // guard if world failed to init
+                tileMap.getBox2DWorld().update(delta);
+            }
         }
 
         // Update entities' input/AI and internal state
-        player.update(delta);
-        for (EnemyCucumber e : cucumbers) { e.update(delta, player.getPosition()); }
-        for (EnemyBaldPirate e : pirates) { e.update(delta, player.getPosition()); }
+        if (!isPaused && !isGameOver) {
+            player.update(delta);
+            for (EnemyCucumber e : cucumbers) { e.update(delta, player.getPosition()); }
+            for (EnemyBaldPirate e : pirates) {
+                // Make pirates prefer interacting with bombs before chasing
+                e.prioritizeBombs(player.getBombs());
+                e.update(delta, player.getPosition());
+            }
+            for (EnemyWhale e : whales) { e.update(delta, player.getPosition()); }
+        } else {
+            // paused: skip game updates
+        }
         // Pull render positions from physics bodies (Box2D uses meters; we convert to pixels)
         player.syncFromPhysics();
         for (EnemyCucumber e : cucumbers) { e.syncFromPhysics(); }
         for (EnemyBaldPirate e : pirates) { e.syncFromPhysics(); }
+        for (EnemyWhale e : whales) { e.syncFromPhysics(); }
 
         // Apply bomb damage to enemies
         for (EnemyCucumber e : cucumbers) { e.applyBombs(player.getBombs()); }
         for (EnemyBaldPirate e : pirates) { e.applyBombs(player.getBombs()); }
+        for (EnemyWhale e : whales) { e.applyBombs(player.getBombs()); }
 
         // Apply enemy attack damage to player
-        applyEnemyAttacks();
+        if (!isPaused && !isGameOver) applyEnemyAttacks();
 
         // Update camera to follow player
         updateCamera();
@@ -260,6 +380,7 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         player.render(batch);
         for (EnemyCucumber e : cucumbers) { e.render(batch); }
         for (EnemyBaldPirate e : pirates) { e.render(batch); }
+        for (EnemyWhale e : whales) { e.render(batch); }
 
         // Render foreground layers (above entities)
         tileMap.renderForeground(batch);
@@ -323,9 +444,8 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             font.draw(batch, "HIT! -20 HP", 10, Gdx.graphics.getHeight() - 180);
             font.setColor(Color.WHITE);
         } else if (player.getCurrentState() == Player.PlayerState.DEAD) {
-            font.setColor(Color.DARK_GRAY);
-            font.draw(batch, "DEAD! Game Over", 10, Gdx.graphics.getHeight() - 180);
-            font.setColor(Color.WHITE);
+            isGameOver = true;
+            if (gameOverTable != null) gameOverTable.setVisible(true);
         }
 
         // Enemy debug states
@@ -362,6 +482,11 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         font.draw(batch, "Active Cucumbers: " + activeCucumbers, 10, y); y -= 20;
         font.draw(batch, "Active Pirates: " + activePirates, 10, y); y -= 20;
         font.setColor(Color.WHITE);
+        if (isPaused) {
+            font.setColor(Color.YELLOW);
+            font.draw(batch, "PAUSED", Gdx.graphics.getWidth()/2f - 40, Gdx.graphics.getHeight() - 80);
+            font.setColor(Color.WHITE);
+        }
 
         // Controls info
         font.setColor(Color.YELLOW);
@@ -457,6 +582,21 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             for (EnemyBaldPirate e : pirates) {
                 if (e.canDamagePlayer(playerPos, playerBounds)) {
                     player.takeDamage(15);
+                    tookDamage = true;
+                    break;
+                }
+                // Also allow pirate to hit away nearby bombs while attacking
+                if (player != null && player.getBombs() != null) {
+                    e.tryHitNearbyBombs(player.getBombs());
+                }
+            }
+        }
+
+        // Check whale attacks
+        if (!tookDamage) {
+            for (EnemyWhale e : whales) {
+                if (e.canDamagePlayer(playerPos, playerBounds)) {
+                    player.takeDamage(12);
                     tookDamage = true;
                     break;
                 }

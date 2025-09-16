@@ -33,7 +33,7 @@ public class Player {
 	private int bombCount = 999;
 	private int maxBombCount = 999;
 	private float bombCooldown = 0f;
-	private static final float BOMB_COOLDOWN_TIME = 2.0f;
+	private static final float BOMB_COOLDOWN_TIME = 1.0f; // halved
 	private ArrayList<Bomb> bombs;
 	private Set<Bomb> damagedBombs;
 	private boolean placeBombPressed = false;
@@ -47,6 +47,8 @@ public class Player {
 	private boolean touchMoveRight = false;
 	private boolean touchJumpPressed = false;
 	private boolean touchBombPressed = false;
+	// Track UI bomb hold transitions to throw only on release
+	private boolean uiBombWasCharging = false;
 
 	// Bomb charging system
 	private boolean isChargingBomb = false;
@@ -93,17 +95,28 @@ public class Player {
 			isChargingBomb = true;
 			bombCharge01 = 0f;
 		}
-		if (!spaceHeld && isChargingBomb) {
+		// Only let keyboard release throw if charge wasn't initiated/held by UI
+		if (!spaceHeld && isChargingBomb && !touchBombPressed && !uiBombWasCharging) {
 			// release to throw
 			throwChargedBomb();
 			isChargingBomb = false;
 		}
-		// Mobile quick tap remains via touchBombPressed
-		if (touchBombPressed) placeBombPressed = true;
+		// Mobile: hold UI bomb button to charge like SPACE, throw on release
+		if (touchBombPressed) {
+			if (!isChargingBomb && bombCooldown <= 0f) {
+				isChargingBomb = true;
+				uiBombWasCharging = true;
+				bombCharge01 = 0f;
+			}
+		} else if (!touchBombPressed && uiBombWasCharging && isChargingBomb) {
+			// Release UI button after a charge -> throw once
+			throwChargedBomb();
+			isChargingBomb = false;
+			uiBombWasCharging = false;
+		}
 		if (Gdx.input.isKeyJustPressed(Input.Keys.W) || Gdx.input.isKeyJustPressed(Input.Keys.UP) || touchJumpPressed) jumpPressed = true;
 		// Reset one-shot touch presses
 		touchJumpPressed = false;
-		touchBombPressed = false;
 	}
 
 	private void updateMovement(float deltaTime) {
@@ -220,6 +233,9 @@ public class Player {
 		float bombX = centerX - 24f; // Bomb is 48x48 so offset by half
 		float bombY = centerY - bounds.height / 2f - 20f; // slightly lower than feet level
 		Bomb bomb = new Bomb(bombX, bombY, this, tileMap != null ? tileMap.getBox2DWorld() : null, velX, velY);
+		// Explosion timer scales with charge: 3s (no charge) -> 1s (full charge)
+		float explosionSeconds = 3.0f - 2.0f * Math.max(0f, Math.min(1f, bombCharge01));
+		bomb.setExplosionTimer(explosionSeconds);
 		bombs.add(bomb);
 	}
 
@@ -316,6 +332,7 @@ public class Player {
 	public void setTouchMoveRight(boolean down) { this.touchMoveRight = down; }
 	public void pressTouchJump() { this.touchJumpPressed = true; }
 	public void pressTouchBomb() { this.touchBombPressed = true; }
+	public void releaseTouchBomb() { this.touchBombPressed = false; }
 
 	public enum PlayerState { IDLE, RUN, JUMP, FALL, HIT, DEAD, DISAPPEARED, DOOR_IN, DOOR_OUT }
 }

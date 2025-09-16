@@ -25,6 +25,10 @@ public class EnemyBaldPirate {
 	private boolean preparingAttack = false;
 	private float attackElapsed = 0f; // time since current attack started
 	private boolean dealtThisAttack = false; // ensure only one hit per attack
+	// Only the first bomb kick should have doubled cooldown
+	private boolean bombKickCooldownBonusUsed = false;
+	// Optional override: when set, AI chases this (bomb center) instead of player
+	private Vector2 bombChaseTarget = null;
 	private static final float ATTACK_DURATION = 0.6f; // seconds
 	private static final float ATTACK_COOLDOWN = 1.6f; // seconds (slightly increased)
 	private static final float ATTACK_WINDUP = 0.5f; // delay before strike after contact
@@ -50,10 +54,11 @@ public class EnemyBaldPirate {
 	public void update(float delta, Vector2 playerPos) {
 		if (dead) return;
 
-		// Provide PLAYER CENTER (not bottom-left) to FollowAI
+		// Provide chase target to FollowAI (bomb target if set, else player center)
 		if (ai instanceof FollowAI) {
 			Vector2 playerCenter = new Vector2(playerPos.x + 32f, playerPos.y + 32f);
-			((FollowAI) ai).setPlayerPosition(playerCenter);
+			Vector2 target = (bombChaseTarget != null) ? bombChaseTarget : playerCenter;
+			((FollowAI) ai).setPlayerPosition(target);
 		}
 
 		// Update attack timers
@@ -153,6 +158,76 @@ public class EnemyBaldPirate {
 			return true;
 		}
 		return false;
+	}
+
+	// New: hit nearby bombs while attacking to knock them away
+	public void tryHitNearbyBombs(java.util.List<Bomb> bombs) {
+		if (attackTimer <= 0f) return;
+		float botCenterX = position.x + bounds.width * 0.5f;
+		float botCenterY = position.y + bounds.height * 0.5f;
+		for (Bomb b : bombs) {
+			Vector2 bp = b.getPosition();
+			float bx = bp.x + 24f; // bomb center (48x48)
+			float by = bp.y + 24f;
+			float dx = bx - botCenterX;
+			float dy = by - botCenterY;
+			float dist = (float)Math.sqrt(dx*dx + dy*dy);
+			if (dist <= 60f) {
+				b.knockAway(botCenterX, botCenterY, 900f);
+			}
+		}
+	}
+
+	// New: prioritize bombs over chasing player; will start windup if a bomb is nearby
+	public void prioritizeBombs(java.util.List<Bomb> bombs) {
+		if (bombs == null || bombs.isEmpty()) return;
+		float botCenterX = position.x + bounds.width * 0.5f;
+		float botCenterY = position.y + bounds.height * 0.5f;
+		Bomb nearest = null;
+		float bestDist = Float.MAX_VALUE;
+		for (Bomb b : bombs) {
+			Vector2 p = b.getPosition();
+			float bx = p.x + 24f;
+			float by = p.y + 24f;
+			float dx = bx - botCenterX;
+			float dy = by - botCenterY;
+			float dist = (float)Math.sqrt(dx*dx + dy*dy);
+			if (dist < bestDist) { bestDist = dist; nearest = b; }
+		}
+		// Only chase if bomb is stationary and close-ish; keep radius modest to feel like melee
+		if (nearest != null && nearest.isStationary() && bestDist <= 200f) {
+			// Face the bomb
+			float bx = nearest.getPosition().x + 24f;
+			facingRight = bx >= botCenterX;
+			// If we are very close to the bomb, perform an immediate kick (no windup) and set a doubled cooldown
+			if (bestDist <= 60f && attackCooldown <= 0f && attackTimer <= 0f) {
+				attackTimer = ATTACK_DURATION; // start attack instantly (no windup for bomb)
+				// Double cooldown only for the first bomb kick, then revert to normal on later kicks
+				if (!bombKickCooldownBonusUsed) {
+					attackCooldown = ATTACK_COOLDOWN * 2f;
+					bombKickCooldownBonusUsed = true;
+				} else {
+					attackCooldown = ATTACK_COOLDOWN;
+				}
+				attackElapsed = 0f;
+				dealtThisAttack = false;
+				// Stop movement during the kick
+				if (body != null) body.setLinearVelocity(0f, body.getLinearVelocity().y);
+				// Try to knock the bomb right away during the attack window
+				tryHitNearbyBombs(bombs);
+				bombChaseTarget = null; // reached and kicked; clear override
+			} else if (preparingAttack || attackTimer > 0f) {
+				// While preparing/attacking (player-targeted), stop movement
+				if (body != null) body.setLinearVelocity(0f, body.getLinearVelocity().y);
+				bombChaseTarget = null; // don't chase while in attack vs player
+			} else {
+				// Not close enough: actively chase the bomb center so AI runs to it
+				bombChaseTarget = new Vector2(nearest.getPosition().x + 24f, nearest.getPosition().y + 24f);
+			}
+		} else {
+			// No valid bomb to chase
+			bombChaseTarget = null;
+		}
 	}
 
 	public boolean isPreparingAttack() { return false; }
