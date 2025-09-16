@@ -123,18 +123,22 @@ public class Bomb implements Disposable {
             // Check velocity for force stop
             Vector2 velocity = body.getLinearVelocity();
 
-            // Debug: Log velocity để xem ma sát có hoạt động không
-            if (velocity.len() > 0.01f) {
-                System.out.println("Bomb velocity: " + velocity.len() + " m/s");
+            // Tăng lực hãm khi lăn thẳng trên mặt đất để dừng nhanh hơn
+            boolean rollingOnGround = Math.abs(velocity.y) < 0.15f; // gần như không bay lên/xuống
+            if (rollingOnGround) {
+                body.setLinearDamping(8.0f);   // hãm mạnh theo phương ngang
+                body.setAngularDamping(8.0f);  // giảm quay để không lăn lâu
+            } else {
+                body.setLinearDamping(0.2f);   // mặc định khi đang bay/nảy
+                body.setAngularDamping(0.2f);
             }
 
             // Force stop bomb khi velocity rất nhỏ (cho phép nảy trước đó)
-            if (velocity.len() < 0.2f) {
+            if (velocity.len() < 0.4f && rollingOnGround) {
                 body.setLinearVelocity(0f, 0f);
                 body.setAngularVelocity(0f);
                 // Chuyển thành StaticBody để dừng hoàn toàn
                 body.setType(com.badlogic.gdx.physics.box2d.BodyDef.BodyType.StaticBody);
-                System.out.println("Bomb stopped at velocity: " + velocity.len() + " m/s");
             }
         }
 
