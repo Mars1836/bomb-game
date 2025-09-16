@@ -21,6 +21,17 @@ public class EnemyCucumber {
 	private boolean dead = false;
 	private java.util.Set<Bomb> damagedBy = new java.util.HashSet<>();
 	private float hitTimer = 0f;
+	// Simple attack state
+	private float attackTimer = 0f;
+	private float attackCooldown = 0f;
+	private float attackWindup = 0f;
+	private boolean preparingAttack = false;
+	private float attackElapsed = 0f;
+	private boolean dealtThisAttack = false;
+	private static final float ATTACK_DURATION = 0.6f; // seconds
+	private static final float ATTACK_COOLDOWN = 1.6f; // seconds (slightly increased)
+	private static final float ATTACK_WINDUP = 0.5f; // delay before strike after contact
+	private static final float ATTACK_RANGE_PX = 28f; // horizontal reach
 	private BotAI ai = new FollowAI();
 
 	public enum State { IDLE, RUN, JUMP, FALL, HIT, DEAD }
@@ -43,10 +54,22 @@ public class EnemyCucumber {
 	public void update(float delta, Vector2 playerPos) {
 		if (dead) return;
 
-		// Cung cấp vị trí người chơi cho FollowAI để bám theo
+		// Provide PLAYER CENTER (not bottom-left) to FollowAI
 		if (ai instanceof FollowAI) {
-			((FollowAI) ai).setPlayerPosition(playerPos);
+			Vector2 playerCenter = new Vector2(playerPos.x + 32f, playerPos.y + 32f);
+			((FollowAI) ai).setPlayerPosition(playerCenter);
 		}
+
+		// Update attack timers
+		if (attackCooldown > 0f) attackCooldown -= delta;
+		if (attackTimer > 0f) {
+			attackTimer -= delta;
+			attackElapsed += delta;
+		} else {
+			attackElapsed = 0f;
+			dealtThisAttack = false;
+		}
+		if (attackWindup > 0f) attackWindup -= delta;
 
 		// Debug: Log position and body status (only for first few frames)
 		// if (body != null) {
@@ -57,6 +80,15 @@ public class EnemyCucumber {
 		// }
 
 		facingRight = ai.update(delta, tileMap, position, bounds, body, facingRight, speed);
+		// Trigger attack flow (latches windup and commits after 0.5s even if out of range)
+		{
+			Vector2 pc = new Vector2(playerPos.x + 32f, playerPos.y + 32f);
+			tryStartAttack(pc);
+		}
+		// Hard-stop movement while in windup/attack, mirroring BaldPirate behavior
+		if (preparingAttack || attackTimer > 0f) {
+			if (body != null) body.setLinearVelocity(0f, body.getLinearVelocity().y);
+		}
 		if (hitTimer > 0f) hitTimer -= delta;
 
 		// Determine animation state
@@ -65,6 +97,8 @@ public class EnemyCucumber {
 			anim = EnemyAnimationManager.State.DEAD;
 		} else if (hitTimer > 0f) {
 			anim = EnemyAnimationManager.State.HIT;
+		} else if (attackTimer > 0f) {
+			anim = EnemyAnimationManager.State.ATTACK;
 		} else {
 			float vx = (body != null) ? Math.abs(body.getLinearVelocity().x) : 0f;
 			anim = (vx > 0.05f ? EnemyAnimationManager.State.RUN : EnemyAnimationManager.State.IDLE);
@@ -107,15 +141,57 @@ public class EnemyCucumber {
 		}
 	}
 
+	private boolean tryStartAttack(Vector2 playerCenter) {
+		if (attackCooldown > 0f || attackTimer > 0f) return false;
+		float botCenterX = position.x + bounds.width * 0.5f;
+		float dx = playerCenter.x - botCenterX;
+		float dy = playerCenter.y - (position.y + bounds.height * 0.5f);
+		boolean inHorizontal = Math.abs(dx) <= ATTACK_RANGE_PX;
+		boolean inVertical = Math.abs(dy) <= (bounds.height * 0.6f);
+		// Start windup on first contact only
+		if (inHorizontal && inVertical && !preparingAttack && attackWindup <= 0f) {
+			preparingAttack = true;
+			attackWindup = ATTACK_WINDUP;
+		}
+		// While preparing/attacking, stop
+		if (preparingAttack || attackTimer > 0f) {
+			if (body != null) body.setLinearVelocity(0f, body.getLinearVelocity().y);
+		}
+		// Commit the strike after windup completes, regardless of current range
+		if (preparingAttack && attackWindup <= 0f && attackTimer <= 0f && attackCooldown <= 0f) {
+			attackTimer = ATTACK_DURATION;
+			attackCooldown = ATTACK_COOLDOWN;
+			attackElapsed = 0f;
+			dealtThisAttack = false;
+			preparingAttack = false;
+			return true;
+		}
+		return inHorizontal && inVertical;
+	}
+
 	public String getDebugState() {
 		return animationManager.getCurrentState().name();
 	}
 
 	public int getHealth() { return health; }
 
-	public boolean isAttacking() { return false; }
+	public boolean isAttacking() { return attackTimer > 0f; }
 
-	public boolean canDamagePlayer(Vector2 playerPos, Rectangle playerBounds) { return false; }
+	public boolean canDamagePlayer(Vector2 playerPos, Rectangle playerBounds) {
+		if (attackTimer <= 0f || dealtThisAttack) return false;
+		Vector2 playerCenter = new Vector2(playerPos.x + playerBounds.width / 2f, playerPos.y + playerBounds.height / 2f);
+		float botCenterX = position.x + bounds.width * 0.5f;
+		float botCenterY = position.y + bounds.height * 0.5f;
+		float dx = Math.abs(playerCenter.x - botCenterX);
+		float dy = Math.abs(playerCenter.y - botCenterY);
+		boolean inHorizontal = dx <= ATTACK_RANGE_PX;
+		boolean inVertical = dy <= (bounds.height * 0.6f);
+		if (inHorizontal && inVertical) {
+			dealtThisAttack = true;
+			return true;
+		}
+		return false;
+	}
 
 	public boolean isPreparingAttack() { return false; }
 

@@ -443,12 +443,12 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         Rectangle playerBounds = player.getBounds();
         boolean tookDamage = false;
 
-        // Check cucumber attacks
+        // Check cucumber attacks (apply hit mid-attack only once)
         for (EnemyCucumber e : cucumbers) {
             if (e.canDamagePlayer(playerPos, playerBounds)) {
-                player.takeDamage(10); // 10 damage per attack
+                player.takeDamage(10);
                 tookDamage = true;
-                break; // Only one attack per frame
+                break;
             }
         }
 
@@ -456,9 +456,9 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         if (!tookDamage) {
             for (EnemyBaldPirate e : pirates) {
                 if (e.canDamagePlayer(playerPos, playerBounds)) {
-                    player.takeDamage(15); // 15 damage per attack (pirates stronger)
+                    player.takeDamage(15);
                     tookDamage = true;
-                    break; // Only one attack per frame
+                    break;
                 }
             }
         }

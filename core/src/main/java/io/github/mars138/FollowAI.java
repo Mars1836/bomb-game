@@ -10,12 +10,24 @@ import com.badlogic.gdx.physics.box2d.Body;
  */
 public class FollowAI implements BotAI {
     private static final float PIXELS_PER_METER = 64f;
-    private static final float DEADZONE_PX = 6f; // avoid jitter when very close
     private Vector2 playerPosRef = null;
-    private static final float JUMP_SPEED_MPS = 6.5f; // upward jump speed in m/s
+    private static final float JUMP_SPEED_MPS = 5.0f; // reduced upward jump speed in m/s
+    private float debugTimer = 0f;
+    private static final float JUMP_COOLDOWN = 0.25f; // seconds between jumps
+    private float jumpCd = 0f;
+    // Single control: stop distance from player (pixels)
+    private static final float STOP_DIST_PX = 24;
+    // Detection range (pixels)
+    private static final float DETECT_RANGE_PX = 400f;
+    // Facing hysteresis to avoid flip-flop
+    private static final float FACING_THRESHOLD_PX = 12f;
+    private static final float FACING_LOCK_TIME = 0.45f; // seconds
+    private float faceLockTimer = 0f;
 
     @Override
     public boolean update(float delta, TileMap tileMap, Vector2 position, Rectangle bounds, Body body, boolean facingRight, float speed) {
+        // Update timers
+        if (jumpCd > 0f) jumpCd -= delta;
         // Prefer injected player position
         Vector2 playerPos = playerPosRef;
         // Fallbacks if not injected
@@ -30,11 +42,25 @@ public class FollowAI implements BotAI {
 
         // Decide facing by comparing against bot center
         float botCenterX = position.x + bounds.width * 0.5f;
-        if (playerPos.x > botCenterX) facingRight = true; else if (playerPos.x < botCenterX) facingRight = false;
-
-        // Horizontal follow with deadzone
         float dx = playerPos.x - botCenterX;
-        float desiredVelPx = Math.abs(dx) <= DEADZONE_PX ? 0f : (dx > 0f ? speed : -speed);
+        if (Math.abs(dx) > STOP_DIST_PX) facingRight = dx > 0f;
+
+        // Horizontal follow: single stop distance
+        float adx = Math.abs(dx);
+        // Only detect/follow within detection range
+        if (adx > DETECT_RANGE_PX) {
+            if (body != null) {
+                body.setLinearVelocity(0f, body.getLinearVelocity().y);
+            }
+            // debug
+            debugTimer += delta;
+            if (debugTimer >= 1.0f) {
+                debugTimer = 0f;
+                System.out.println("FOLLOW DEBUG | OUT OF RANGE adx=" + (int)adx);
+            }
+            return facingRight;
+        }
+        float desiredVelPx = (adx <= STOP_DIST_PX) ? 0f : (dx > 0f ? speed : -speed);
 
         // Obstacle/edge probes: decide wall/ground and whether we should jump or drop
         boolean movingRight = desiredVelPx >= 0f;
@@ -55,18 +81,45 @@ public class FollowAI implements BotAI {
         // Allow dropping off ledges unconditionally when chasing (always drop across gaps)
         boolean allowDrop = !groundAhead;
         if (wallAhead) {
-            // Try to jump over small obstacles if on ground and player is not far below
-            if (grounded && body != null && playerPos.y > position.y + 12f) {
-                // perform jump by setting upward velocity
-                body.setLinearVelocity(body.getLinearVelocity().x, JUMP_SPEED_MPS);
-            } else {
-                desiredVelPx = 0f;
+            // Try to jump over small obstacles; allow consecutive jumps with a small cooldown
+            if (body != null && jumpCd <= 0f) {
+                float vy = body.getLinearVelocity().y;
+                if (grounded || vy <= 0.2f) {
+                    body.setLinearVelocity(body.getLinearVelocity().x, JUMP_SPEED_MPS);
+                    jumpCd = JUMP_COOLDOWN;
+                }
             }
         } // if no ground ahead but allowDrop == true, keep desiredVelPx to walk off the ledge
 
+        // Prevent overshoot: if intended step this frame would pass the player, stop instead
+        float stepPx = Math.abs(desiredVelPx) * delta;
+        if (stepPx > adx) desiredVelPx = 0f;
+
         if (body != null) {
             float vxMps = desiredVelPx / PIXELS_PER_METER;
-            body.setLinearVelocity(vxMps, body.getLinearVelocity().y);
+            if (desiredVelPx == 0f) {
+                body.setLinearVelocity(0f, body.getLinearVelocity().y);
+            } else {
+                body.setLinearVelocity(vxMps, body.getLinearVelocity().y);
+            }
+        }
+
+        // Debug log each 1s
+        debugTimer += delta;
+        if (debugTimer >= 1.0f) {
+            debugTimer = 0f;
+            System.out.println(
+                "FOLLOW DEBUG | BotX=" + (int)position.x +
+                " BotY=" + (int)position.y +
+                " CenterX=" + (int)botCenterX +
+                " PlayerX=" + (int)playerPos.x +
+                " PlayerY=" + (int)playerPos.y +
+                " dX=" + (int)(playerPos.x - botCenterX) +
+                " velPx=" + (int)desiredVelPx +
+                " wallAhead=" + wallAhead +
+                " groundAhead=" + groundAhead +
+                " grounded=" + grounded
+            );
         }
 
         return facingRight;
