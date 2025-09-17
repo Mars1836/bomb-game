@@ -18,6 +18,8 @@ public class EnemyBaldPirate {
 	private boolean dead = false;
 	private java.util.Set<Bomb> damagedBy = new java.util.HashSet<>();
 	private float hitTimer = 0f;
+	// Prevent AI from overriding physics impulse during knockback
+	private float knockbackLockSeconds = 0f;
 	// Simple attack state
 	private float attackTimer = 0f;
 	private float attackCooldown = 0f;
@@ -33,6 +35,7 @@ public class EnemyBaldPirate {
 	private static final float ATTACK_COOLDOWN = 1.6f; // seconds (slightly increased)
 	private static final float ATTACK_WINDUP = 0.5f; // delay before strike after contact
 	private static final float ATTACK_RANGE_PX = 28f; // horizontal reach
+	private static final int ATTACK_DAMAGE = 15; // damage dealt to player per hit
 	private BotAI ai = new FollowAI();
 
 	public enum State { IDLE, RUN, JUMP, FALL, HIT, DEAD }
@@ -54,6 +57,9 @@ public class EnemyBaldPirate {
 	public void update(float delta, Vector2 playerPos) {
 		if (dead) return;
 
+		// Count down knockback lock
+		if (knockbackLockSeconds > 0f) knockbackLockSeconds = Math.max(0f, knockbackLockSeconds - delta);
+
 		// Provide chase target to FollowAI (bomb target if set, else player center)
 		if (ai instanceof FollowAI) {
 			Vector2 playerCenter = new Vector2(playerPos.x + 32f, playerPos.y + 32f);
@@ -72,7 +78,10 @@ public class EnemyBaldPirate {
 		}
 		if (attackWindup > 0f) attackWindup -= delta;
 
-		facingRight = ai.update(delta, tileMap, position, bounds, body, facingRight, speed);
+		// During knockback, skip AI-driven movement to preserve explosion impulse
+		if (knockbackLockSeconds <= 0f) {
+			facingRight = ai.update(delta, tileMap, position, bounds, body, facingRight, speed);
+		}
 		if (hitTimer > 0f) hitTimer -= delta;
 
 		// Check attack trigger using player center
@@ -142,6 +151,8 @@ public class EnemyBaldPirate {
 	public int getHealth() { return health; }
 
 	public boolean isAttacking() { return attackTimer > 0f; }
+
+	public int getAttackDamage() { return ATTACK_DAMAGE; }
 
 	public boolean canDamagePlayer(Vector2 playerPos, Rectangle playerBounds) {
 		// Deal damage exactly once per attack, right when the strike begins
@@ -234,12 +245,15 @@ public class EnemyBaldPirate {
 
 	public void applyBombs(java.util.List<Bomb> bombs) {
 		if (dead) return;
-		for (Bomb b : bombs) {
+    boolean tookExplosionDamageThisFrame = false;
+    for (Bomb b : bombs) {
 			if (b.getCurrentState() == Bomb.BombState.EXPLODING) {
-				if (!damagedBy.contains(b) && b.canDamage(this) && b.isInExplosionRange(position, bounds.width, bounds.height)) {
-					takeDamage(20);
-					damagedBy.add(b);
-				}
+            if (!damagedBy.contains(b) && b.canDamage(this) && b.isInExplosionRange(position, bounds.width, bounds.height)) {
+                if (!tookExplosionDamageThisFrame) { takeDamage(20); tookExplosionDamageThisFrame = true; }
+                // Lock AI briefly so impulse from explosion is visible
+                knockbackLockSeconds = 0.4f;
+                damagedBy.add(b);
+            }
 			}
 			if (b.isExploded()) {
 				damagedBy.remove(b);

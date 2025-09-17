@@ -21,6 +21,8 @@ public class EnemyCucumber {
 	private boolean dead = false;
 	private java.util.Set<Bomb> damagedBy = new java.util.HashSet<>();
 	private float hitTimer = 0f;
+	// Prevent AI from overriding physics impulse during knockback
+	private float knockbackLockSeconds = 0f;
 	// Simple attack state
 	private float attackTimer = 0f;
 	private float attackCooldown = 0f;
@@ -32,6 +34,7 @@ public class EnemyCucumber {
 	private static final float ATTACK_COOLDOWN = 1.6f; // seconds (slightly increased)
 	private static final float ATTACK_WINDUP = 0.5f; // delay before strike after contact
 	private static final float ATTACK_RANGE_PX = 28f; // horizontal reach
+	private static final int ATTACK_DAMAGE = 10; // damage dealt to player per hit
 	private BotAI ai = new FollowAI();
 
 	public enum State { IDLE, RUN, JUMP, FALL, HIT, DEAD }
@@ -53,6 +56,9 @@ public class EnemyCucumber {
 
 	public void update(float delta, Vector2 playerPos) {
 		if (dead) return;
+
+		// Count down knockback lock
+		if (knockbackLockSeconds > 0f) knockbackLockSeconds = Math.max(0f, knockbackLockSeconds - delta);
 
 		// Provide PLAYER CENTER (not bottom-left) to FollowAI
 		if (ai instanceof FollowAI) {
@@ -79,7 +85,10 @@ public class EnemyCucumber {
 		// 	System.out.println("DEBUG: Cucumber at " + position.x + ", " + position.y + " | NO BODY!");
 		// }
 
-		facingRight = ai.update(delta, tileMap, position, bounds, body, facingRight, speed);
+		// During knockback, skip AI-driven movement to preserve explosion impulse
+		if (knockbackLockSeconds <= 0f) {
+			facingRight = ai.update(delta, tileMap, position, bounds, body, facingRight, speed);
+		}
 		// Trigger attack flow (latches windup and commits after 0.5s even if out of range)
 		{
 			Vector2 pc = new Vector2(playerPos.x + 32f, playerPos.y + 32f);
@@ -128,12 +137,15 @@ public class EnemyCucumber {
 
 	public void applyBombs(java.util.List<Bomb> bombs) {
 		if (dead) return;
-		for (Bomb b : bombs) {
+    boolean tookExplosionDamageThisFrame = false;
+    for (Bomb b : bombs) {
 			if (b.getCurrentState() == Bomb.BombState.EXPLODING) {
-				if (!damagedBy.contains(b) && b.canDamage(this) && b.isInExplosionRange(position, bounds.width, bounds.height)) {
-					takeDamage(20);
-					damagedBy.add(b);
-				}
+            if (!damagedBy.contains(b) && b.canDamage(this) && b.isInExplosionRange(position, bounds.width, bounds.height)) {
+                if (!tookExplosionDamageThisFrame) { takeDamage(20); tookExplosionDamageThisFrame = true; }
+                // Lock AI briefly so impulse from explosion is visible
+                knockbackLockSeconds = 0.4f;
+                damagedBy.add(b);
+            }
 			}
 			if (b.isExploded()) {
 				damagedBy.remove(b);
@@ -176,6 +188,8 @@ public class EnemyCucumber {
 	public int getHealth() { return health; }
 
 	public boolean isAttacking() { return attackTimer > 0f; }
+
+	public int getAttackDamage() { return ATTACK_DAMAGE; }
 
 	public boolean canDamagePlayer(Vector2 playerPos, Rectangle playerBounds) {
 		if (attackTimer <= 0f || dealtThisAttack) return false;

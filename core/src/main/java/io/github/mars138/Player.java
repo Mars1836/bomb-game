@@ -33,7 +33,7 @@ public class Player {
 	private int bombCount = 999;
 	private int maxBombCount = 999;
 	private float bombCooldown = 0f;
-	private static final float BOMB_COOLDOWN_TIME = 1.0f; // halved
+	private static final float BOMB_COOLDOWN_TIME = 0.3f; // shorter cooldown
 	private ArrayList<Bomb> bombs;
 	private Set<Bomb> damagedBombs;
 	private boolean placeBombPressed = false;
@@ -42,6 +42,9 @@ public class Player {
 	private boolean moveRight = false;
 	private boolean jumpPressed = false;
 	private boolean canJump = true;
+
+	// Brief window to avoid input overriding physics knockback
+	private float knockbackLockSeconds = 0f;
 
 	private boolean touchMoveLeft = false;
 	private boolean touchMoveRight = false;
@@ -121,6 +124,10 @@ public class Player {
 
 	private void updateMovement(float deltaTime) {
 		if (currentState == PlayerState.DEAD) return;
+		// countdown knockback lock
+		if (knockbackLockSeconds > 0f) {
+			knockbackLockSeconds = Math.max(0f, knockbackLockSeconds - deltaTime);
+		}
 		float xVel = moveLeft ? -speed : moveRight ? speed : 0f;
 		if (xVel < 0) facingRight = false; else if (xVel > 0) facingRight = true;
 		if (tileMap != null && tileMap.getBox2DWorld() != null) {
@@ -134,7 +141,10 @@ public class Player {
 				canJump = false;
 			}
 			Vector2 currVel = tileMap.getBox2DWorld().getPlayerVelocity();
-			tileMap.getBox2DWorld().setPlayerVelocity(xVel, currVel.y);
+			// During knockback lock, don't override X velocity from physics impulse
+			if (knockbackLockSeconds <= 0f) {
+				tileMap.getBox2DWorld().setPlayerVelocity(xVel, currVel.y);
+			}
 			Vector2 boxPos = tileMap.getBox2DWorld().getPlayerPosition();
 			Vector2 boxVel = tileMap.getBox2DWorld().getPlayerVelocity();
 			position.set(boxPos.x - bounds.width / 2f, boxPos.y - bounds.height / 2f);
@@ -208,11 +218,36 @@ public class Player {
 			placeBombPressed = false;
 		}
 		Iterator<Bomb> iterator = bombs.iterator();
+		boolean tookExplosionDamageThisFrame = false;
 		while (iterator.hasNext()) {
 			Bomb bomb = iterator.next();
 			bomb.update(deltaTime);
+			// Chain reaction: if a bomb is exploding, trigger nearby ON bombs immediately
+			if (bomb.getCurrentState() == Bomb.BombState.EXPLODING) {
+				float bx = bomb.getPosition().x + 24f;
+				float by = bomb.getPosition().y + 24f;
+				float chainRadius = bomb.getExplosionRadius();
+				for (Bomb other : bombs) {
+					if (other == bomb) continue;
+					if (other.getCurrentState() == Bomb.BombState.ON) {
+						float ox = other.getPosition().x + 24f;
+						float oy = other.getPosition().y + 24f;
+						float dx = ox - bx;
+						float dy = oy - by;
+						float dist2 = dx*dx + dy*dy;
+						float r = chainRadius;
+						if (dist2 <= r * r) {
+							other.triggerImmediateExplosion();
+						}
+					}
+				}
+			}
 			if (bomb.getCurrentState() == Bomb.BombState.EXPLODING && bomb.canDamage(this) && bomb.isInExplosionRange(position, bounds.width, bounds.height)) {
-				if (!damagedBombs.contains(bomb)) { takeDamage(20); damagedBombs.add(bomb); }
+				if (!damagedBombs.contains(bomb)) {
+					// Only apply once per frame even if multiple bombs are in range
+					if (!tookExplosionDamageThisFrame) { takeDamage(20); tookExplosionDamageThisFrame = true; }
+					damagedBombs.add(bomb);
+				}
 			}
 			if (bomb.isExploded()) { damagedBombs.remove(bomb); iterator.remove(); }
 		}
@@ -305,7 +340,31 @@ public class Player {
 	public void takeDamage(int damage) {
 		int old = health; health = Math.max(0, health - damage);
 		if (health <= 0) { currentState = PlayerState.DEAD; stateTime = 0f; }
-		else if (old > health) { currentState = PlayerState.HIT; stateTime = 0f; }
+		else if (old > health) {
+			currentState = PlayerState.HIT; stateTime = 0f;
+			// Short lock so explosion impulse is visible
+			knockbackLockSeconds = 0.35f;
+		}
+	}
+
+	// Apply a directional knockback impulse away from a given world-space point (pixels)
+	public void knockbackFrom(float fromX, float fromY, float impulsePixels) {
+		if (tileMap == null || tileMap.getBox2DWorld() == null) return;
+		// Player center
+		float pcx = position.x + bounds.width * 0.5f;
+		float pcy = position.y + bounds.height * 0.5f;
+		float dx = pcx - fromX;
+		float dy = pcy - fromY;
+		// Fixed 45-degree knockback (light): choose horizontal sign from attacker->player
+		int sx = (dx >= 0f) ? 1 : -1;
+		float angle = (float)Math.toRadians(45.0);
+		float cos = (float)Math.cos(angle);
+		float sin = (float)Math.sin(angle);
+		float ix = sx * cos * impulsePixels;
+		float iy = sin * impulsePixels;
+		tileMap.getBox2DWorld().applyPlayerImpulse(ix, iy);
+		// Lock inputs briefly to showcase knockback
+		knockbackLockSeconds = Math.max(knockbackLockSeconds, 0.2f);
 	}
 
 	public void heal(int amount) { health = Math.min(maxHealth, health + amount); }

@@ -571,7 +571,10 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         // Check cucumber attacks (apply hit mid-attack only once)
         for (EnemyCucumber e : cucumbers) {
             if (e.canDamagePlayer(playerPos, playerBounds)) {
-                player.takeDamage(10);
+                player.takeDamage(e.getAttackDamage());
+                // Light 45-degree knockback
+                Vector2 ec = new Vector2(e.getPosition().x + e.getBounds().width * 0.5f, e.getPosition().y + e.getBounds().height * 0.5f);
+                player.knockbackFrom(ec.x, ec.y, 260f);
                 tookDamage = true;
                 break;
             }
@@ -581,7 +584,9 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         if (!tookDamage) {
             for (EnemyBaldPirate e : pirates) {
                 if (e.canDamagePlayer(playerPos, playerBounds)) {
-                    player.takeDamage(15);
+                    player.takeDamage(e.getAttackDamage());
+                    Vector2 ec = new Vector2(e.getPosition().x + e.getBounds().width * 0.5f, e.getPosition().y + e.getBounds().height * 0.5f);
+                    player.knockbackFrom(ec.x, ec.y, 300f);
                     tookDamage = true;
                     break;
                 }
@@ -596,7 +601,9 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         if (!tookDamage) {
             for (EnemyWhale e : whales) {
                 if (e.canDamagePlayer(playerPos, playerBounds)) {
-                    player.takeDamage(12);
+                    player.takeDamage(e.getAttackDamage());
+                    Vector2 ec = new Vector2(e.getPosition().x + e.getBounds().width * 0.5f, e.getPosition().y + e.getBounds().height * 0.5f);
+                    player.knockbackFrom(ec.x, ec.y, 280f);
                     tookDamage = true;
                     break;
                 }

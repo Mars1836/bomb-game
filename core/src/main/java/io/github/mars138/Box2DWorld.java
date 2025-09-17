@@ -10,6 +10,7 @@ import java.util.List;
 public class Box2DWorld implements Disposable {
 	private World world;
 	private List<Body> tileBodies;
+	private List<Body> dynamicBodies; // Track all dynamic bodies for explosion effects
 	private Body playerBody;
 	private int groundContacts = 0;
 
@@ -29,6 +30,7 @@ public class Box2DWorld implements Disposable {
 	public Box2DWorld() {
 		world = new World(new Vector2(0, -9.8f), true);
 		tileBodies = new ArrayList<>();
+		dynamicBodies = new ArrayList<>();
 				world.setContactListener(new ContactListener() {
 			@Override public void beginContact(Contact contact) { handleContactDelta(contact, +1); }
 			@Override public void endContact(Contact contact) { handleContactDelta(contact, -1); }
@@ -196,6 +198,10 @@ public class Box2DWorld implements Disposable {
 		playerBody.setBullet(false); // Tắt bullet mode để tránh giật
 
 		playerBody.setLinearDamping(0.05f); // Giảm damping
+
+		// Add to dynamic bodies list for explosion effects
+		dynamicBodies.add(playerBody);
+
 		return playerBody;
 	}
 
@@ -218,7 +224,7 @@ public class Box2DWorld implements Disposable {
 		FixtureDef fixtureDef = new FixtureDef();
 		fixtureDef.shape = shape;
 		fixtureDef.friction = 0.0f;
-		fixtureDef.restitution = 0.0f;
+		fixtureDef.restitution = 0.2f; // allow a bit of bounce for enemies
 		fixtureDef.density = 1.0f;
 		// Enemies collide with tiles only; overlap with player and other enemies
 		filterSet(fixtureDef.filter, CATEGORY_ENEMY, CATEGORY_TILE);
@@ -227,6 +233,10 @@ public class Box2DWorld implements Disposable {
 
 		body.setBullet(true);
 		body.setLinearDamping(0f);
+
+		// Add to dynamic bodies list for explosion effects
+		dynamicBodies.add(body);
+
 		return body;
 	}
 
@@ -258,6 +268,10 @@ public class Box2DWorld implements Disposable {
 		body.setAngularDamping(0.2f);   // Damping xoay thấp
 		body.setBullet(true); // prevent tunneling on fast throws
 		body.setLinearVelocity(initialVelXPixelsPerSec / PIXELS_PER_METER, initialVelYPixelsPerSec / PIXELS_PER_METER);
+
+		// Add to dynamic bodies list for explosion effects
+		dynamicBodies.add(body);
+
 		return body;
 	}
 
@@ -343,9 +357,41 @@ public class Box2DWorld implements Disposable {
 
 	public void applyExplosionForce(float explosionX, float explosionY, float explosionRadius, float explosionForce) {
 		Vector2 explosionCenter = new Vector2(explosionX / PIXELS_PER_METER, explosionY / PIXELS_PER_METER);
-		// explosion debug
+		float explosionRadiusMeters = explosionRadius / PIXELS_PER_METER;
+		System.out.println("Applying explosion force at (" + explosionX + "," + explosionY + ") radius=" + explosionRadius);
 
-		// No dynamic objects to affect
+		// Apply force to all dynamic bodies in our tracked list
+		for (Body body : dynamicBodies) {
+			if (body.getType() == BodyDef.BodyType.DynamicBody) {
+				Vector2 bodyPos = body.getPosition();
+				Vector2 direction = new Vector2(bodyPos).sub(explosionCenter);
+				float distance = direction.len();
+
+				// Only apply force if within explosion radius
+				if (distance > 0 && distance <= explosionRadiusMeters) {
+					// Normalize direction and apply inverse square law for realistic explosion
+					direction.nor();
+					float forceMultiplier = 1f - (distance / explosionRadiusMeters); // Linear falloff
+					forceMultiplier = forceMultiplier * forceMultiplier; // Square falloff for more realistic effect
+					// Treat explosionForce as impulse in meter-units (N*s)
+					Vector2 force = new Vector2(direction).scl(explosionForce * forceMultiplier);
+					body.applyLinearImpulse(force, body.getWorldCenter(), true);
+
+					// Add some upward force for more dramatic effect
+					Vector2 upwardForce = new Vector2(0, explosionForce * forceMultiplier * 0.3f);
+					body.applyLinearImpulse(upwardForce, body.getWorldCenter(), true);
+
+					// Wake up the body if it was sleeping
+					body.setAwake(true);
+
+					System.out.println("Applied explosion force " + forceMultiplier + " to body at distance " + distance);
+				}
+			}
+		}
+	}
+
+	public void removeDynamicBody(Body body) {
+		dynamicBodies.remove(body);
 	}
 
 	@Override public void dispose() {

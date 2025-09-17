@@ -170,7 +170,8 @@ public class Bomb implements Disposable {
                 if (!hasExploded && box2DWorld != null) {
                     float bombCenterX = position.x + BOMB_SIZE / 2f;
                     float bombCenterY = position.y + BOMB_SIZE / 2f;
-                    box2DWorld.applyExplosionForce(bombCenterX, bombCenterY, EXPLOSION_RADIUS, 4.0f);
+					// Boost force a bit so enemies bounce noticeably
+					box2DWorld.applyExplosionForce(bombCenterX, bombCenterY, EXPLOSION_RADIUS, 12.0f);
                     hasExploded = true;
                 }
 
@@ -273,6 +274,25 @@ public class Bomb implements Disposable {
     // Allow caller to customize explosion time window
     public void setExplosionTimer(float seconds) {
         explosionTimer = Math.max(0f, seconds);
+    }
+
+    // Force this bomb to start exploding immediately (for chain reactions)
+    public void triggerImmediateExplosion() {
+        if (currentState == BombState.EXPLODED) return;
+        // Move to EXPLODING state right away
+        currentState = BombState.EXPLODING;
+        stateTime = 0f;
+        explosionTimer = 0f;
+        // Freeze movement so it doesn't bounce while exploding
+        if (body != null) {
+            try {
+                body.setLinearVelocity(0f, 0f);
+                body.setAngularVelocity(0f);
+                body.setType(BodyDef.BodyType.StaticBody);
+            } catch (Exception ignore) {}
+        }
+        // Mark so explosion force will be applied once in update()
+        hasExploded = false;
     }
 
     // Generic explosion range check for any actor-like rectangle

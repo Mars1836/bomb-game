@@ -31,6 +31,7 @@ public class EnemyWhale {
     private static final float ATTACK_COOLDOWN = 1.6f;
     private static final float ATTACK_WINDUP = 0.5f;
     private static final float ATTACK_RANGE_PX = 28f;
+    private static final int ATTACK_DAMAGE = 12; // damage dealt to player per hit
     private BotAI ai = new FollowAI();
     // Swallow bomb state
     private float swallowTimer = 0f; // plays swallow animation briefly
@@ -146,10 +147,11 @@ public class EnemyWhale {
                 break;
             }
         }
+        boolean tookExplosionDamageThisFrame = false;
         for (Bomb b : bombs) {
             if (b.getCurrentState() == Bomb.BombState.EXPLODING) {
                 if (!damagedBy.contains(b) && b.canDamage(this) && b.isInExplosionRange(position, bounds.width, bounds.height)) {
-                    takeDamage(20);
+                    if (!tookExplosionDamageThisFrame) { takeDamage(20); tookExplosionDamageThisFrame = true; }
                     damagedBy.add(b);
                 }
             }
@@ -196,6 +198,8 @@ public class EnemyWhale {
         if (inHorizontal && inVertical) { dealtThisAttack = true; return true; }
         return false;
     }
+
+    public int getAttackDamage() { return ATTACK_DAMAGE; }
 
     public Rectangle getBounds() { return bounds; }
     public Vector2 getPosition() { return position; }
