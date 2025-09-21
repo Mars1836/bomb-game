@@ -12,7 +12,6 @@ public class FollowAI implements BotAI {
     private static final float PIXELS_PER_METER = 64f;
     private Vector2 playerPosRef = null;
     private static final float JUMP_SPEED_MPS = 5.0f; // reduced upward jump speed in m/s
-    private float debugTimer = 0f;
     private static final float JUMP_COOLDOWN = 0.25f; // seconds between jumps
     private float jumpCd = 0f;
     // Single control: stop distance from player (pixels)

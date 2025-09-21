@@ -64,9 +64,6 @@ public class EnemyCucumber {
 		// Reuse AnimationManager path conventions: ensure cucumber animations are loaded similarly if needed
 		if (tileMap.getBox2DWorld() != null) {
 			this.body = tileMap.getBox2DWorld().createDynamicBody(x, y, bounds.width, bounds.height);
-			System.out.println("DEBUG: Cucumber created at " + x + ", " + y + " with body: " + (body != null ? "YES" : "NO"));
-		} else {
-			System.out.println("DEBUG: Cucumber created at " + x + ", " + y + " but NO Box2D world!");
 		}
 		this.position.set(x, y);
 	}
@@ -98,13 +95,6 @@ public class EnemyCucumber {
 		}
 		if (attackWindup > 0f) attackWindup -= delta;
 
-		// Debug: Log position and body status (only for first few frames)
-		// if (body != null) {
-		// 	Vector2 bodyPos = body.getPosition();
-		// 	System.out.println("DEBUG: Cucumber at " + position.x + ", " + position.y + " | Body at " + bodyPos.x + ", " + bodyPos.y + " | Velocity: " + body.getLinearVelocity().x + ", " + body.getLinearVelocity().y);
-		// } else {
-		// 	System.out.println("DEBUG: Cucumber at " + position.x + ", " + position.y + " | NO BODY!");
-		// }
 
 		// Check for bomb blowing behavior (PRIORITY over attacking player)
 		checkBombBlowing(bombs);

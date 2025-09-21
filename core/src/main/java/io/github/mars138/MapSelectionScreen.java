@@ -132,15 +132,12 @@ public class MapSelectionScreen implements Screen {
 
             if (btnMap1.contains(touchPos.x, touchPos.y)) {
                 // Start game with map 1
-                System.out.println("DEBUG: Selected map: " + mapFiles[0]);
                 ((Main) Gdx.app.getApplicationListener()).setScreen(new GameScreen(mapFiles[0]));
             } else if (btnMap2.contains(touchPos.x, touchPos.y)) {
                 // Start game with map 2
-                System.out.println("DEBUG: Selected map: " + mapFiles[1]);
                 ((Main) Gdx.app.getApplicationListener()).setScreen(new GameScreen(mapFiles[1]));
             } else if (btnMap3.contains(touchPos.x, touchPos.y)) {
                 // Start game with map 3
-                System.out.println("DEBUG: Selected map: " + mapFiles[2]);
                 ((Main) Gdx.app.getApplicationListener()).setScreen(new GameScreen(mapFiles[2]));
             } else if (btnBack.contains(touchPos.x, touchPos.y)) {
                 // Go back to menu

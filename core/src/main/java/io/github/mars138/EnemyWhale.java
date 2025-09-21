@@ -55,9 +55,6 @@ public class EnemyWhale {
         this.animationManager = new EnemyAnimationManager("Pirate Bomb/Sprites/6-Enemy-Whale");
         if (tileMap.getBox2DWorld() != null) {
             this.body = tileMap.getBox2DWorld().createDynamicBody(x, y, bounds.width, bounds.height);
-            System.out.println("DEBUG: Whale created at " + x + ", " + y + " with body: " + (body != null ? "YES" : "NO"));
-        } else {
-            System.out.println("DEBUG: Whale created at " + x + ", " + y + " but NO Box2D world!");
         }
         this.position.set(x, y);
     }

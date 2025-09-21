@@ -259,11 +259,8 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         // Create world first (tile map also builds Box2D world for collisions)
         // Use selected map file
         try {
-            System.out.println("DEBUG: GameScreen loading map: " + selectedMapFile);
             tileMap = new TileMap(selectedMapFile);
-            System.out.println("DEBUG: Map loaded successfully: " + selectedMapFile);
         } catch (Exception e) {
-            System.out.println("DEBUG: Failed to load map: " + selectedMapFile + ", error: " + e.getMessage());
             throw e;
         }
 
@@ -278,52 +275,29 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         java.util.List<com.badlogic.gdx.math.Vector2> pirateSpawns = tileMap.getEnemyBaldPirateSpawns();
 
         if (cucumberSpawns != null && !cucumberSpawns.isEmpty()) {
-            System.out.println("DEBUG: Creating " + cucumberSpawns.size() + " cucumber enemies from map");
             for (com.badlogic.gdx.math.Vector2 p : cucumberSpawns) {
-                System.out.println("DEBUG: Creating cucumber at " + p.x + ", " + p.y);
-                // Check if spawn position is valid (not in solid tile)
                 if (tileMap.isValidSpawnPosition(p.x, p.y)) {
                     cucumbers.add(new EnemyCucumber(p.x - 32f, p.y - 32f, tileMap));
-                    System.out.println("DEBUG: Cucumber spawn VALID");
-                } else {
-                    System.out.println("DEBUG: Cucumber spawn INVALID - skipping");
                 }
             }
-        } else {
-            System.out.println("DEBUG: No cucumber spawns found in map - skipping cucumber creation");
         }
 
         if (pirateSpawns != null && !pirateSpawns.isEmpty()) {
-            System.out.println("DEBUG: Creating " + pirateSpawns.size() + " pirate enemies from map");
             for (com.badlogic.gdx.math.Vector2 p : pirateSpawns) {
-                System.out.println("DEBUG: Creating pirate at " + p.x + ", " + p.y);
-                // Check if spawn position is valid (not in solid tile)
                 if (tileMap.isValidSpawnPosition(p.x, p.y)) {
                     pirates.add(new EnemyBaldPirate(p.x - 32f, p.y - 32f, tileMap));
-                    System.out.println("DEBUG: Pirate spawn VALID");
-                } else {
-                    System.out.println("DEBUG: Pirate spawn INVALID - skipping");
                 }
             }
-        } else {
-            System.out.println("DEBUG: No pirate spawns found in map - skipping pirate creation");
         }
 
         // Only spawn whales if they exist in the map
         java.util.List<com.badlogic.gdx.math.Vector2> whaleSpawns = tileMap.getEnemyWhaleSpawns();
         if (whaleSpawns != null && !whaleSpawns.isEmpty()) {
-            System.out.println("DEBUG: Creating " + whaleSpawns.size() + " whale enemies from map");
             for (com.badlogic.gdx.math.Vector2 p : whaleSpawns) {
-                System.out.println("DEBUG: Creating whale at " + p.x + ", " + p.y);
                 if (tileMap.isValidSpawnPosition(p.x, p.y)) {
                     whales.add(new EnemyWhale(p.x - 32f, p.y - 32f, tileMap));
-                    System.out.println("DEBUG: Whale spawn VALID");
-                } else {
-                    System.out.println("DEBUG: Whale spawn INVALID - skipping");
                 }
             }
-        } else {
-            System.out.println("DEBUG: No whale spawns found in map - skipping whale creation");
         }
     }
 
@@ -459,24 +433,6 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     }
 
     private void renderUI() { // Draw HUD text with the UI camera
-        // Player info
-        font.setColor(Color.WHITE);
-        font.draw(batch, "Player Position: (" + (int)player.getPosition().x + ", " + (int)player.getPosition().y + ")", 10, Gdx.graphics.getHeight() - 20);
-        font.draw(batch, "Player State: " + player.getCurrentState(), 10, Gdx.graphics.getHeight() - 40);
-        font.draw(batch, "Health: " + player.getHealth() + "/" + player.getMaxHealth(), 10, Gdx.graphics.getHeight() - 60);
-
-        // debug UI removed
-
-        // Show bomb info
-        font.setColor(Color.ORANGE);
-        font.draw(batch, "Bombs: Unlimited", 10, Gdx.graphics.getHeight() - 200);
-
-        // Show bomb cooldown
-        if (player.getBombCooldown() > 0) {
-            font.setColor(Color.RED);
-            font.draw(batch, "Bomb Cooldown: " + String.format("%.1f", player.getBombCooldown()) + "s", 10, Gdx.graphics.getHeight() - 220);
-            font.setColor(Color.WHITE);
-        }
 
         // Show hit/dead status
         if (player.getCurrentState() == Player.PlayerState.HIT) {
@@ -488,58 +444,6 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             if (gameOverTable != null) gameOverTable.setVisible(true);
         }
 
-        // Enemy status
-        float y = Gdx.graphics.getHeight() - 240;
-        font.setColor(Color.CYAN);
-
-        // Count living enemies
-        int livingCucumbers = 0, livingPirates = 0, livingWhales = 0;
-        for (EnemyCucumber e : cucumbers) {
-            if (!e.isDead()) livingCucumbers++;
-        }
-        for (EnemyBaldPirate e : pirates) {
-            if (!e.isDead()) livingPirates++;
-        }
-        for (EnemyWhale e : whales) {
-            if (!e.isDead()) livingWhales++;
-        }
-
-        int totalLivingEnemies = livingCucumbers + livingPirates + livingWhales;
-        font.setColor(Color.YELLOW);
-        font.draw(batch, "Enemy Con Lai: " + totalLivingEnemies, 10, y); y -= 20;
-
-        font.setColor(Color.CYAN);
-        font.draw(batch, "Cucumbers: " + livingCucumbers + "/" + cucumbers.size(), 10, y); y -= 20;
-        font.draw(batch, "Bald Pirates: " + livingPirates + "/" + pirates.size(), 10, y); y -= 20;
-        font.draw(batch, "Whales: " + livingWhales + "/" + whales.size(), 10, y); y -= 20;
-
-        // Debug: Show which enemies have bodies and their positions
-        int cucumberBodies = 0;
-        int activeCucumbers = 0;
-        for (EnemyCucumber e : cucumbers) {
-            if (e.getBody() != null) {
-                cucumberBodies++;
-                // Check if enemy is moving (has velocity)
-                if (e.getBody().getLinearVelocity().x != 0 || e.getBody().getLinearVelocity().y != 0) {
-                    activeCucumbers++;
-                }
-            }
-        }
-        int pirateBodies = 0;
-        int activePirates = 0;
-        for (EnemyBaldPirate e : pirates) {
-            if (e.getBody() != null) {
-                pirateBodies++;
-                // Check if enemy is moving (has velocity)
-                if (e.getBody().getLinearVelocity().x != 0 || e.getBody().getLinearVelocity().y != 0) {
-                    activePirates++;
-                }
-            }
-        }
-        font.draw(batch, "Cucumber Bodies: " + cucumberBodies, 10, y); y -= 20;
-        font.draw(batch, "Pirate Bodies: " + pirateBodies, 10, y); y -= 20;
-        font.draw(batch, "Active Cucumbers: " + activeCucumbers, 10, y); y -= 20;
-        font.draw(batch, "Active Pirates: " + activePirates, 10, y); y -= 20;
         font.setColor(Color.WHITE);
         if (isPaused) {
             font.setColor(Color.YELLOW);
@@ -547,26 +451,6 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             font.setColor(Color.WHITE);
         }
 
-        // Controls info
-        font.setColor(Color.YELLOW);
-        font.draw(batch, "Controls:", 10, Gdx.graphics.getHeight() - 120);
-        font.setColor(Color.WHITE);
-        font.draw(batch, "A/Left Arrow: Move Left", 10, Gdx.graphics.getHeight() - 140);
-        font.draw(batch, "D/Right Arrow: Move Right", 10, Gdx.graphics.getHeight() - 160);
-        font.draw(batch, "W/Up Arrow: Jump", 10, Gdx.graphics.getHeight() - 180);
-        font.draw(batch, "Spacebar: Place Bomb (2s cooldown)", 10, Gdx.graphics.getHeight() - 200);
-
-        // Game time
-        font.setColor(Color.CYAN);
-        font.draw(batch, "Game Time: " + String.format("%.1f", gameTime) + "s", 10, Gdx.graphics.getHeight() - 220);
-
-        // FPS with target info
-        font.setColor(Color.ORANGE);
-        font.draw(batch, "FPS: " + Gdx.graphics.getFramesPerSecond() + " / Target: 120", 10, 30);
-        font.draw(batch, "Delta: " + String.format("%.3f", Gdx.graphics.getDeltaTime() * 1000) + "ms", 10, 50);
-
-        // Screen info
-        font.draw(batch, "Screen: " + Gdx.graphics.getWidth() + "x" + Gdx.graphics.getHeight(), 10, 50);
     }
 
     private Drawable makeColorDrawable(Color color) {
@@ -743,7 +627,6 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
                         // Check if the blown bomb is within explosion range
                         if (explodingBomb.isInExplosionRange(otherBomb.getPosition(), otherBomb.getBounds().width, otherBomb.getBounds().height)) {
-                            System.out.println("DEBUG: Reigniting blown bomb!");
                             otherBomb.reignite();
                         }
                     }

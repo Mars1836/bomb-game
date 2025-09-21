@@ -271,11 +271,9 @@ public class TileMap implements Disposable {
 		}
 
 		int tileId = cell.getTile().getId();
-		// Check if it's a solid tile (you may need to adjust these IDs based on your tileset)
-		// For now, assume tiles 1-50 are solid (adjust based on your actual solid tile IDs)
+		// Check if it's a solid tile
 		boolean isSolid = (tileId >= 1 && tileId <= 50);
 
-		System.out.println("DEBUG: Checking spawn at tile " + tileX + ", " + tileY + " (pixel " + x + ", " + y + ") - tileId: " + tileId + " - solid: " + isSolid);
 
 		return !isSolid;
 	}

@@ -56,9 +56,6 @@ public class EnemyBaldPirate {
 		this.animationManager = new EnemyAnimationManager("Pirate Bomb/Sprites/2-Enemy-Bald Pirate");
 		if (tileMap.getBox2DWorld() != null) {
 			this.body = tileMap.getBox2DWorld().createDynamicBody(x, y, bounds.width, bounds.height);
-			System.out.println("DEBUG: Pirate created at " + x + ", " + y + " with body: " + (body != null ? "YES" : "NO"));
-		} else {
-			System.out.println("DEBUG: Pirate created at " + x + ", " + y + " but NO Box2D world!");
 		}
 		this.position.set(x, y);
 	}

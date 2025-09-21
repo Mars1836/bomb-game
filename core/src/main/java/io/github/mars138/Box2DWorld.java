@@ -22,7 +22,6 @@ public class Box2DWorld implements Disposable {
 	private static final short CATEGORY_BOMB = 0x0010;
 	private static final short CATEGORY_DYNAMIC = 0x0020;
 
-	private static final boolean DEBUG_PHYSICS = false;
 
 	// Box2D uses meters, so we need to convert from pixels
 	private static final float PIXELS_PER_METER = 64f; // 64 pixels = 1 meter
@@ -35,7 +34,6 @@ public class Box2DWorld implements Disposable {
 			@Override public void beginContact(Contact contact) { handleContactDelta(contact, +1); }
 			@Override public void endContact(Contact contact) { handleContactDelta(contact, -1); }
 			@Override public void preSolve(Contact contact, Manifold oldManifold) {
-                // debug removed
 				Fixture a = contact.getFixtureA();
 				Fixture b = contact.getFixtureB();
 				if (a == null || b == null) return;
@@ -56,7 +54,6 @@ public class Box2DWorld implements Disposable {
 		}
 		tileBodies.clear();
 
-		// Count solid tiles for debugging
 		int solidCount = 0;
 		for (int y = 0; y < mapData.length; y++) {
 			for (int x = 0; x < mapData[y].length; x++) {
@@ -324,9 +321,7 @@ public class Box2DWorld implements Disposable {
 		if (otherBody != null && otherBody.getType() == BodyDef.BodyType.StaticBody) {
 			WorldManifold wm = contact.getWorldManifold();
 			Vector2 n = wm.getNormal();
-			if (DEBUG_PHYSICS) System.out.println("FOOT contact delta=" + delta + " normal=(" + n.x + "," + n.y + ") before=" + groundContacts);
 			groundContacts = Math.max(0, groundContacts + delta);
-			if (DEBUG_PHYSICS) System.out.println("FOOT groundContacts now=" + groundContacts);
 		}
 	}
 
@@ -339,7 +334,6 @@ public class Box2DWorld implements Disposable {
 	public void applyExplosionForce(float explosionX, float explosionY, float explosionRadius, float explosionForce) {
 		Vector2 explosionCenter = new Vector2(explosionX / PIXELS_PER_METER, explosionY / PIXELS_PER_METER);
 		float explosionRadiusMeters = explosionRadius / PIXELS_PER_METER;
-		System.out.println("Applying explosion force at (" + explosionX + "," + explosionY + ") radius=" + explosionRadius);
 
 		// Apply force to all dynamic bodies in our tracked list
 		for (Body body : dynamicBodies) {
@@ -365,7 +359,6 @@ public class Box2DWorld implements Disposable {
 					// Wake up the body if it was sleeping
 					body.setAwake(true);
 
-					System.out.println("Applied explosion force " + forceMultiplier + " to body at distance " + distance);
 				}
 			}
 		}
