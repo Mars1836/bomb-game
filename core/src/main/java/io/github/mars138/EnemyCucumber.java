@@ -34,7 +34,15 @@ public class EnemyCucumber {
 	private static final float ATTACK_COOLDOWN = 1.6f; // seconds (slightly increased)
 	private static final float ATTACK_WINDUP = 0.5f; // delay before strike after contact
 	private static final float ATTACK_RANGE_PX = 28f; // horizontal reach
-	private static final int ATTACK_DAMAGE = 10; // damage dealt to player per hit
+	private static final int ATTACK_DAMAGE = 25; // damage dealt to player per hit
+	// Blow bomb mechanism
+	private static final float BOMB_DETECTION_RANGE = 200f; // range to detect stationary bombs (increased)
+	private static final float BOMB_BLOW_RANGE = 48f; // range to blow bomb (increased)
+	private static final float BOMB_BLOW_DURATION = 0.3f; // duration of blow animation (reduced for instant effect)
+	private static final float BOMB_BLOW_COOLDOWN = 3.0f; // cooldown between blow attempts
+	private float bombBlowTimer = 0f;
+	private float bombBlowCooldown = 0f;
+	private Bomb targetBomb = null;
 	private BotAI ai = new FollowAI();
 
 	public enum State { IDLE, RUN, JUMP, FALL, HIT, DEAD }
@@ -54,11 +62,15 @@ public class EnemyCucumber {
 		this.position.set(x, y);
 	}
 
-	public void update(float delta, Vector2 playerPos) {
+	public void update(float delta, Vector2 playerPos, java.util.List<Bomb> bombs) {
 		if (dead) return;
 
 		// Count down knockback lock
 		if (knockbackLockSeconds > 0f) knockbackLockSeconds = Math.max(0f, knockbackLockSeconds - delta);
+
+		// Count down bomb blow timer and cooldown
+		if (bombBlowTimer > 0f) bombBlowTimer = Math.max(0f, bombBlowTimer - delta);
+		if (bombBlowCooldown > 0f) bombBlowCooldown = Math.max(0f, bombBlowCooldown - delta);
 
 		// Provide PLAYER CENTER (not bottom-left) to FollowAI
 		if (ai instanceof FollowAI) {
@@ -85,17 +97,26 @@ public class EnemyCucumber {
 		// 	System.out.println("DEBUG: Cucumber at " + position.x + ", " + position.y + " | NO BODY!");
 		// }
 
-		// During knockback, skip AI-driven movement to preserve explosion impulse
-		if (knockbackLockSeconds <= 0f) {
-			facingRight = ai.update(delta, tileMap, position, bounds, body, facingRight, speed);
+		// Check for bomb blowing behavior (PRIORITY over attacking player)
+		checkBombBlowing(bombs);
+
+		// During knockback or bomb blowing, skip AI-driven movement
+		if (knockbackLockSeconds <= 0f && bombBlowTimer <= 0f) {
+			// If we have a target bomb, move towards it instead of player
+			if (targetBomb != null) {
+				facingRight = moveTowardsBomb(delta, targetBomb);
+			} else {
+				facingRight = ai.update(delta, tileMap, position, bounds, body, facingRight, speed);
+			}
 		}
-		// Trigger attack flow (latches windup and commits after 0.5s even if out of range)
-		{
+
+		// Only try to attack player if not blowing a bomb
+		if (bombBlowTimer <= 0f) {
 			Vector2 pc = new Vector2(playerPos.x + 32f, playerPos.y + 32f);
 			tryStartAttack(pc);
 		}
-		// Hard-stop movement while in windup/attack, mirroring BaldPirate behavior
-		if (preparingAttack || attackTimer > 0f) {
+		// Hard-stop movement while in windup/attack or blowing bomb
+		if (preparingAttack || attackTimer > 0f || bombBlowTimer > 0f) {
 			if (body != null) body.setLinearVelocity(0f, body.getLinearVelocity().y);
 		}
 		if (hitTimer > 0f) hitTimer -= delta;
@@ -106,6 +127,8 @@ public class EnemyCucumber {
 			anim = EnemyAnimationManager.State.DEAD;
 		} else if (hitTimer > 0f) {
 			anim = EnemyAnimationManager.State.HIT;
+		} else if (bombBlowTimer > 0f) {
+			anim = EnemyAnimationManager.State.BLOW; // Use BLOW animation for blowing
 		} else if (attackTimer > 0f) {
 			anim = EnemyAnimationManager.State.ATTACK;
 		} else {
@@ -223,6 +246,125 @@ public class EnemyCucumber {
 
 	public Body getBody() {
 		return body;
+	}
+	
+	public boolean isDead() {
+		return dead;
+	}
+
+	private void checkBombBlowing(java.util.List<Bomb> bombs) {
+		// If already blowing a bomb or on cooldown, continue
+		if (bombBlowTimer > 0f || bombBlowCooldown > 0f) return;
+
+		// Always look for the nearest bomb (refresh target)
+		Bomb nearestBomb = findNearestStationaryBomb(bombs);
+
+		// If we found a bomb, make it our target
+		if (nearestBomb != null) {
+			targetBomb = nearestBomb;
+		}
+
+		// If we have a target bomb, check if we can blow it
+		if (targetBomb != null) {
+			Vector2 bombPos = targetBomb.getPosition();
+			Vector2 myCenter = new Vector2(position.x + bounds.width / 2f, position.y + bounds.height / 2f);
+			float distance = myCenter.dst(bombPos);
+
+			// If bomb is in blow range, blow it INSTANTLY
+			if (distance <= BOMB_BLOW_RANGE) {
+				blowBomb(bombs);
+			}
+			// If bomb is too far or no longer stationary, clear target
+			else if (distance > BOMB_DETECTION_RANGE || !targetBomb.isStationary()) {
+				targetBomb = null;
+			}
+		}
+	}
+
+	private Bomb findNearestStationaryBomb(java.util.List<Bomb> bombs) {
+		Bomb nearest = null;
+		float nearestDistance = Float.MAX_VALUE;
+		Vector2 myCenter = new Vector2(position.x + bounds.width / 2f, position.y + bounds.height / 2f);
+
+		for (Bomb bomb : bombs) {
+			// Only consider ON bombs that are stationary and not already blown
+			if (bomb.getCurrentState() == Bomb.BombState.ON && bomb.isStationary() && !bomb.isBlown()) {
+				Vector2 bombPos = bomb.getPosition();
+				float distance = myCenter.dst(bombPos);
+				if (distance <= BOMB_DETECTION_RANGE && distance < nearestDistance) {
+					nearest = bomb;
+					nearestDistance = distance;
+				}
+			}
+		}
+		return nearest;
+	}
+
+	private void blowBomb(java.util.List<Bomb> bombs) {
+		if (targetBomb != null) {
+			Vector2 myCenter = new Vector2(position.x + bounds.width / 2f, position.y + bounds.height / 2f);
+
+			// Blow all bombs in range
+			for (Bomb bomb : bombs) {
+				if (bomb.getCurrentState() == Bomb.BombState.ON && !bomb.isBlown()) {
+					Vector2 bombPos = bomb.getPosition();
+					float bombCenterX = bombPos.x + 24f; // bomb center
+					float bombCenterY = bombPos.y + 24f;
+					float distance = myCenter.dst(new Vector2(bombCenterX, bombCenterY));
+
+					// If bomb is in blow range, blow it
+					if (distance <= BOMB_BLOW_RANGE) {
+						bomb.setBlown(true);
+					}
+				}
+			}
+
+			// Set cooldown and animation timer
+			bombBlowTimer = BOMB_BLOW_DURATION;
+			bombBlowCooldown = BOMB_BLOW_COOLDOWN;
+
+			// Trigger explosion effect at target bomb position
+			if (tileMap != null && tileMap.getBox2DWorld() != null) {
+				Vector2 bombPos = targetBomb.getPosition();
+				float bombCenterX = bombPos.x + 24f; // bomb center
+				float bombCenterY = bombPos.y + 24f;
+				// Apply small explosion force for visual effect
+				tileMap.getBox2DWorld().applyExplosionForce(bombCenterX, bombCenterY, 32f, 2.0f);
+			}
+
+			targetBomb = null; // Clear target after blowing
+		}
+	}
+
+	private boolean moveTowardsBomb(float delta, Bomb bomb) {
+		if (bomb == null || body == null) return facingRight;
+
+		Vector2 bombPos = bomb.getPosition();
+		Vector2 myCenter = new Vector2(position.x + bounds.width / 2f, position.y + bounds.height / 2f);
+		float dx = bombPos.x - myCenter.x;
+		float distance = myCenter.dst(bombPos);
+
+		// Face the bomb
+		boolean newFacingRight = dx > 0f;
+
+		// If we're close enough to blow, stop moving and let the blow happen
+		if (distance <= BOMB_BLOW_RANGE) {
+			body.setLinearVelocity(0f, body.getLinearVelocity().y);
+			return newFacingRight;
+		}
+
+		// Move towards bomb
+		float desiredVelPx = (Math.abs(dx) > 8f) ? (dx > 0f ? speed : -speed) : 0f;
+
+		// Apply movement
+		if (desiredVelPx != 0f) {
+			float vxMps = desiredVelPx / 64f; // Convert to m/s
+			body.setLinearVelocity(vxMps, body.getLinearVelocity().y);
+		} else {
+			body.setLinearVelocity(0f, body.getLinearVelocity().y);
+		}
+
+		return newFacingRight;
 	}
 }
 

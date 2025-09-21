@@ -118,7 +118,7 @@ public class MenuScreen implements Screen {
             touchPos.set(Gdx.input.getX(), Gdx.input.getY(), 0);
             viewport.unproject(touchPos);
             if (btnBot.contains(touchPos.x, touchPos.y)) {
-                ((Main) Gdx.app.getApplicationListener()).setScreen(new GameScreen());
+                ((Main) Gdx.app.getApplicationListener()).setScreen(new MapSelectionScreen());
             } else if (btnPvp.contains(touchPos.x, touchPos.y)) {
                 // TODO: replace with multiplayer screen when ready
                 ((Main) Gdx.app.getApplicationListener()).setScreen(new GameScreen());

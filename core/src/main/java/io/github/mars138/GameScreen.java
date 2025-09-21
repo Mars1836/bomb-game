@@ -50,7 +50,17 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     private ArrayList<Texture> uiDisposables = new ArrayList<>();
     private int mobileBtnSize = 200; // diameter of circular buttons (increased for mobile)
 
+    // Map selection support
+    private String selectedMapFile;
+    private boolean isVictory = false;
+    private com.badlogic.gdx.scenes.scene2d.ui.Table victoryTable;
+
     public GameScreen() {
+        this("map/map_big_1.tmx"); // Default map
+    }
+
+    public GameScreen(String mapFile) {
+        this.selectedMapFile = mapFile;
         // Create render tools
         batch = new SpriteBatch();
         font = new BitmapFont();
@@ -213,6 +223,32 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             }
         });
 
+        // Build Victory overlay (hidden by default)
+        victoryTable = new com.badlogic.gdx.scenes.scene2d.ui.Table();
+        victoryTable.setFillParent(true);
+        victoryTable.setVisible(false);
+        uiStage.addActor(victoryTable);
+
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton btnNextMap = new com.badlogic.gdx.scenes.scene2d.ui.TextButton("Map Tiep", roundStyle);
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton btnVictoryMenu = new com.badlogic.gdx.scenes.scene2d.ui.TextButton("Ve Menu", roundStyle);
+
+        victoryTable.center();
+        victoryTable.add(btnNextMap).width(mobileBtnSize * 1.8f).height(mobileBtnSize * 0.9f).pad(12); victoryTable.row();
+        victoryTable.add(btnVictoryMenu).width(mobileBtnSize * 1.8f).height(mobileBtnSize * 0.9f).pad(12);
+
+        btnNextMap.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
+            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                ((Main) Gdx.app.getApplicationListener()).setScreen(new MapSelectionScreen());
+                return true;
+            }
+        });
+        btnVictoryMenu.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
+            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                ((Main) Gdx.app.getApplicationListener()).setScreen(new MenuScreen());
+                return true;
+            }
+        });
+
         // Route input to stage on mobile; desktop will still capture keyboard automatically
         Gdx.input.setInputProcessor(new com.badlogic.gdx.InputMultiplexer(uiStage));
     }
@@ -221,10 +257,13 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         if (tileMap != null) return; // Already initialized
 
         // Create world first (tile map also builds Box2D world for collisions)
-        // Use TMX map if available, fallback to hardcoded map
+        // Use selected map file
         try {
-            tileMap = new TileMap("map/map_big.tmx");
+            System.out.println("DEBUG: GameScreen loading map: " + selectedMapFile);
+            tileMap = new TileMap(selectedMapFile);
+            System.out.println("DEBUG: Map loaded successfully: " + selectedMapFile);
         } catch (Exception e) {
+            System.out.println("DEBUG: Failed to load map: " + selectedMapFile + ", error: " + e.getMessage());
             throw e;
         }
 
@@ -333,7 +372,7 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         // Update entities' input/AI and internal state
         if (!isPaused && !isGameOver) {
             player.update(delta);
-            for (EnemyCucumber e : cucumbers) { e.update(delta, player.getPosition()); }
+            for (EnemyCucumber e : cucumbers) { e.update(delta, player.getPosition(), player.getBombs()); }
             for (EnemyBaldPirate e : pirates) {
                 // Make pirates prefer interacting with bombs before chasing
                 e.prioritizeBombs(player.getBombs());
@@ -356,6 +395,11 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
         // Apply enemy attack damage to player
         if (!isPaused && !isGameOver) applyEnemyAttacks();
+
+        // Check victory condition (all enemies defeated)
+        if (!isPaused && !isGameOver && !isVictory) {
+            checkVictoryCondition();
+        }
 
         // Update camera to follow player
         updateCamera();
@@ -385,6 +429,11 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         // Render foreground layers (above entities)
         tileMap.renderForeground(batch);
 
+        // Debug: overlay carpet tiles in semi-transparent red
+        tileMap.renderCarpetDebug(batch);
+        // Debug: overlay ONE_WAY physics bars (red)
+        tileMap.renderOneWayPhysicsDebug(batch);
+
         // Switch to UI camera and render HUD
         uiViewport.apply();
         batch.setProjectionMatrix(uiCamera.combined);
@@ -392,6 +441,11 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         // Draw mobile controls on top
         uiStage.act(delta);
         uiStage.draw();
+
+        // Show victory overlay if victory condition is met
+        if (isVictory && victoryTable != null) {
+            victoryTable.setVisible(true);
+        }
 
         batch.end();
     }
@@ -448,11 +502,30 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             if (gameOverTable != null) gameOverTable.setVisible(true);
         }
 
-        // Enemy debug states
+        // Enemy status
         float y = Gdx.graphics.getHeight() - 240;
         font.setColor(Color.CYAN);
-        font.draw(batch, "Cucumbers: " + cucumbers.size(), 10, y); y -= 20;
-        font.draw(batch, "Bald Pirates: " + pirates.size(), 10, y); y -= 20;
+
+        // Count living enemies
+        int livingCucumbers = 0, livingPirates = 0, livingWhales = 0;
+        for (EnemyCucumber e : cucumbers) {
+            if (!e.isDead()) livingCucumbers++;
+        }
+        for (EnemyBaldPirate e : pirates) {
+            if (!e.isDead()) livingPirates++;
+        }
+        for (EnemyWhale e : whales) {
+            if (!e.isDead()) livingWhales++;
+        }
+
+        int totalLivingEnemies = livingCucumbers + livingPirates + livingWhales;
+        font.setColor(Color.YELLOW);
+        font.draw(batch, "Enemy Con Lai: " + totalLivingEnemies, 10, y); y -= 20;
+
+        font.setColor(Color.CYAN);
+        font.draw(batch, "Cucumbers: " + livingCucumbers + "/" + cucumbers.size(), 10, y); y -= 20;
+        font.draw(batch, "Bald Pirates: " + livingPirates + "/" + pirates.size(), 10, y); y -= 20;
+        font.draw(batch, "Whales: " + livingWhales + "/" + whales.size(), 10, y); y -= 20;
 
         // Debug: Show which enemies have bodies and their positions
         int cucumberBodies = 0;
@@ -633,5 +706,39 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
     public Player getPlayer() {
         return player;
+    }
+
+    private void checkVictoryCondition() {
+        // Count living enemies
+        int livingEnemies = 0;
+
+        // Check cucumbers
+        for (EnemyCucumber e : cucumbers) {
+            if (!e.isDead()) {
+                livingEnemies++;
+            }
+        }
+
+        // Check pirates
+        for (EnemyBaldPirate e : pirates) {
+            if (!e.isDead()) {
+                livingEnemies++;
+            }
+        }
+
+        // Check whales
+        for (EnemyWhale e : whales) {
+            if (!e.isDead()) {
+                livingEnemies++;
+            }
+        }
+
+        // If no living enemies, player wins
+        if (livingEnemies == 0) {
+            isVictory = true;
+            if (victoryTable != null) {
+                victoryTable.setVisible(true);
+            }
+        }
     }
 }

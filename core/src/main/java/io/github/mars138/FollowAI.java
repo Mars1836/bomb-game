@@ -52,12 +52,6 @@ public class FollowAI implements BotAI {
             if (body != null) {
                 body.setLinearVelocity(0f, body.getLinearVelocity().y);
             }
-            // debug
-            debugTimer += delta;
-            if (debugTimer >= 1.0f) {
-                debugTimer = 0f;
-                System.out.println("FOLLOW DEBUG | OUT OF RANGE adx=" + (int)adx);
-            }
             return facingRight;
         }
         float desiredVelPx = (adx <= STOP_DIST_PX) ? 0f : (dx > 0f ? speed : -speed);
@@ -104,23 +98,7 @@ public class FollowAI implements BotAI {
             }
         }
 
-        // Debug log each 1s
-        debugTimer += delta;
-        if (debugTimer >= 1.0f) {
-            debugTimer = 0f;
-            System.out.println(
-                "FOLLOW DEBUG | BotX=" + (int)position.x +
-                " BotY=" + (int)position.y +
-                " CenterX=" + (int)botCenterX +
-                " PlayerX=" + (int)playerPos.x +
-                " PlayerY=" + (int)playerPos.y +
-                " dX=" + (int)(playerPos.x - botCenterX) +
-                " velPx=" + (int)desiredVelPx +
-                " wallAhead=" + wallAhead +
-                " groundAhead=" + groundAhead +
-                " grounded=" + grounded
-            );
-        }
+        // Debug disabled
 
         return facingRight;
     }

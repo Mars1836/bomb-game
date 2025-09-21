@@ -32,6 +32,7 @@ public class Bomb implements Disposable {
 
     // Animations
     private Animation<TextureRegion> bombOnAnimation;
+    private Animation<TextureRegion> bombOffAnimation;
     private Animation<TextureRegion> explosionAnimation;
 
     // Animation timing - Optimized for higher FPS
@@ -39,13 +40,15 @@ public class Bomb implements Disposable {
     private static final float EXPLOSION_FRAME_DURATION = 0.02f; // faster, shorter explosion animation
 
     public enum BombState {
-        ON, EXPLODING, EXPLODED
+        ON, EXPLODING, EXPLODED, BOMB_BLOWN
     }
 
     private final Object owner; // who placed this bomb (player or enemy); used for friendly-fire rules
     private Body body; // optional Box2D body for physics fall/inertia
     private Box2DWorld box2DWorld; // Reference to physics world for explosion effects
     private boolean hasHitGround = false; // Track if bomb has hit ground
+    private boolean blown = false; // Track if bomb has been blown by Cucumber
+    private boolean canBeReignited = true; // Track if blown bomb can be reignited by nearby explosions
 
     public Bomb(float x, float y) {
         this(x, y, null, null, 0f, 0f);
@@ -71,6 +74,9 @@ public class Bomb implements Disposable {
         try {
             // Load bomb on animation (active bomb) - start directly in ON state
             bombOnAnimation = loadAnimation("Pirate Bomb/Sprites/7-Objects/1-BOMB/2-Bomb On2/", 10, BOMB_FRAME_DURATION);
+
+            // Load bomb off animation (blown bomb)
+            bombOffAnimation = loadAnimation("Pirate Bomb/Sprites/7-Objects/1-BOMB/1-Bomb Off/", 1, BOMB_FRAME_DURATION);
 
             // Load explosion animation
             explosionAnimation = loadAnimation("Pirate Bomb/Sprites/7-Objects/1-BOMB/3-Explotion/", 9, EXPLOSION_FRAME_DURATION);
@@ -151,17 +157,28 @@ public class Bomb implements Disposable {
 
         switch (currentState) {
             case ON:
-                // Countdown to explosion
-                explosionTimer -= deltaTime;
-                if (explosionTimer <= 0) {
-                    currentState = BombState.EXPLODING;
-                    stateTime = 0f;
-                    // Freeze movement during explosion
-                    if (body != null) {
-                        body.setLinearVelocity(0f, 0f);
-                        body.setAngularVelocity(0f);
-                        body.setType(BodyDef.BodyType.StaticBody);
+                // Countdown to explosion (only if not blown)
+                if (!blown) {
+                    explosionTimer -= deltaTime;
+                    if (explosionTimer <= 0) {
+                        currentState = BombState.EXPLODING;
+                        stateTime = 0f;
+                        // Freeze movement during explosion
+                        if (body != null) {
+                            body.setLinearVelocity(0f, 0f);
+                            body.setAngularVelocity(0f);
+                            body.setType(BodyDef.BodyType.StaticBody);
+                        }
                     }
+                }
+                break;
+
+            case BOMB_BLOWN:
+                // Blown bombs don't explode and don't move
+                if (body != null) {
+                    body.setLinearVelocity(0f, 0f);
+                    body.setAngularVelocity(0f);
+                    body.setType(BodyDef.BodyType.StaticBody);
                 }
                 break;
 
@@ -236,6 +253,36 @@ public class Bomb implements Disposable {
         return v.len() < 0.08f; // nearly stopped
     }
 
+    // Check if bomb has been blown by Cucumber
+    public boolean isBlown() {
+        return blown;
+    }
+
+    // Set bomb as blown (called by Cucumber)
+    public void setBlown(boolean blown) {
+        this.blown = blown;
+        if (blown) {
+            currentState = BombState.BOMB_BLOWN;
+            stateTime = 0f;
+        }
+    }
+
+    // Reignite blown bomb (called when nearby bomb explodes)
+    public void reignite() {
+        if (blown && canBeReignited) {
+            blown = false;
+            currentState = BombState.ON;
+            stateTime = 0f;
+            // Reset explosion timer to give it a chance to explode
+            explosionTimer = 1.5f; // 1.5 seconds to explode after reignition
+        }
+    }
+
+    // Check if bomb can be reignited
+    public boolean canBeReignited() {
+        return canBeReignited;
+    }
+
     public void render(SpriteBatch batch) {
         if (exploded) return;
 
@@ -244,6 +291,10 @@ public class Bomb implements Disposable {
         switch (currentState) {
             case ON:
                 currentFrame = bombOnAnimation.getKeyFrame(stateTime, true);
+                break;
+            case BOMB_BLOWN:
+                // Show bomb off animation
+                currentFrame = bombOffAnimation.getKeyFrame(0f, true);
                 break;
             case EXPLODING:
                 currentFrame = explosionAnimation.getKeyFrame(stateTime, false);
@@ -256,6 +307,9 @@ public class Bomb implements Disposable {
                 float explosionX = position.x - (EXPLOSION_SIZE - BOMB_SIZE) / 2f;
                 float explosionY = position.y - (EXPLOSION_SIZE - BOMB_SIZE) / 2f;
                 batch.draw(currentFrame, explosionX, explosionY, EXPLOSION_SIZE, EXPLOSION_SIZE);
+            } else if (currentState == BombState.BOMB_BLOWN) {
+                // Draw bomb off animation normally (no dimming)
+                batch.draw(currentFrame, position.x, position.y, BOMB_SIZE, BOMB_SIZE);
             } else {
                 batch.draw(currentFrame, position.x, position.y, BOMB_SIZE, BOMB_SIZE);
             }

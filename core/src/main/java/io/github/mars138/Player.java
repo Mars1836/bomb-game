@@ -33,7 +33,7 @@ public class Player {
 	private int bombCount = 999;
 	private int maxBombCount = 999;
 	private float bombCooldown = 0f;
-	private static final float BOMB_COOLDOWN_TIME = 0.3f; // shorter cooldown
+	private static final float BOMB_COOLDOWN_TIME = 0.7f; // shorter cooldown
 	private ArrayList<Bomb> bombs;
 	private Set<Bomb> damagedBombs;
 	private boolean placeBombPressed = false;

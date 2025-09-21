@@ -35,7 +35,7 @@ public class EnemyBaldPirate {
 	private static final float ATTACK_COOLDOWN = 1.6f; // seconds (slightly increased)
 	private static final float ATTACK_WINDUP = 0.5f; // delay before strike after contact
 	private static final float ATTACK_RANGE_PX = 28f; // horizontal reach
-	private static final int ATTACK_DAMAGE = 15; // damage dealt to player per hit
+	private static final int ATTACK_DAMAGE = 25; // damage dealt to player per hit
 	private BotAI ai = new FollowAI();
 
 	public enum State { IDLE, RUN, JUMP, FALL, HIT, DEAD }
@@ -205,8 +205,8 @@ public class EnemyBaldPirate {
 			float dist = (float)Math.sqrt(dx*dx + dy*dy);
 			if (dist < bestDist) { bestDist = dist; nearest = b; }
 		}
-		// Only chase if bomb is stationary and close-ish; keep radius modest to feel like melee
-		if (nearest != null && nearest.isStationary() && bestDist <= 200f) {
+		// Only chase if bomb is stationary, not blown, and close-ish; keep radius modest to feel like melee
+		if (nearest != null && nearest.isStationary() && !nearest.isBlown() && bestDist <= 200f) {
 			// Face the bomb
 			float bx = nearest.getPosition().x + 24f;
 			facingRight = bx >= botCenterX;
@@ -275,6 +275,10 @@ public class EnemyBaldPirate {
 
 	public Body getBody() {
 		return body;
+	}
+	
+	public boolean isDead() {
+		return dead;
 	}
 }
 

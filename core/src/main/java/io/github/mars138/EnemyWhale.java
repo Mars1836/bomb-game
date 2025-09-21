@@ -31,12 +31,12 @@ public class EnemyWhale {
     private static final float ATTACK_COOLDOWN = 1.6f;
     private static final float ATTACK_WINDUP = 0.5f;
     private static final float ATTACK_RANGE_PX = 28f;
-    private static final int ATTACK_DAMAGE = 12; // damage dealt to player per hit
+    private static final int ATTACK_DAMAGE = 25; // damage dealt to player per hit
     private BotAI ai = new FollowAI();
     // Swallow bomb state
     private float swallowTimer = 0f; // plays swallow animation briefly
     private float swallowCooldown = 0f; // cooldown before next swallow
-    private static final float SWALLOW_COOLDOWN = 5.0f; // seconds
+    private static final float SWALLOW_COOLDOWN = 3.0f; // seconds
     private static final float SWALLOW_RANGE_PX = 60f;
 
     public EnemyWhale(float x, float y, TileMap tileMap) {
@@ -131,7 +131,7 @@ public class EnemyWhale {
             float dx = bx - cx;
             float dy = by - cy;
             float dist = (float)Math.sqrt(dx*dx + dy*dy);
-            if (swallowCooldown <= 0f && dist <= SWALLOW_RANGE_PX && b.getCurrentState() == Bomb.BombState.ON && b.isStationary()) {
+            if (swallowCooldown <= 0f && dist <= SWALLOW_RANGE_PX && b.getCurrentState() == Bomb.BombState.ON && b.isStationary() && !b.isBlown()) {
                 // Face the bomb
                 facingRight = bx >= cx;
                 // Stop and play swallow
@@ -204,6 +204,8 @@ public class EnemyWhale {
     public Rectangle getBounds() { return bounds; }
     public Vector2 getPosition() { return position; }
     public Body getBody() { return body; }
+
+    public boolean isDead() { return dead; }
 
     private void takeDamage(int dmg) {
         health = Math.max(0, health - dmg);

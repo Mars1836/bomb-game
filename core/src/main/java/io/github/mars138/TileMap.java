@@ -26,6 +26,13 @@ public class TileMap implements Disposable {
 	private int backgroundLayerIndex = -1;
 	private int foregroundLayerIndex = -1; // main collision/tiles layer
 
+	// Debug overlay for carpet tiles
+	private Texture debugRedTexture;
+	private TextureRegion debugRedRegion;
+	private boolean showCarpetDebug = true;
+	private boolean showOneWayPhysicsDebug = true;
+	private static final float DEBUG_PPM = 64f;
+
 	private Float playerSpawnX = null; // in pixels (center)
 	private Float playerSpawnY = null;
 	private Float enemyCucumberSpawnX = null;
@@ -40,6 +47,7 @@ public class TileMap implements Disposable {
 		box2DWorld = new Box2DWorld();
 		box2DWorld.createTileBodies(mapData, TILE_SIZE);
 		box2DWorld.createDecorativeObjects(this);
+		box2DWorld.createOneWayPlatformsFromTmx(this);
 	}
 
 	public TileMap(String tmxFilePath) {
@@ -48,6 +56,7 @@ public class TileMap implements Disposable {
 		box2DWorld = new Box2DWorld();
 		box2DWorld.createTileBodies(mapData, TILE_SIZE);
 		box2DWorld.createDecorativeObjects(this);
+		box2DWorld.createOneWayPlatformsFromTmx(this);
 	}
 
 	private void loadTmxMap(String tmxFilePath) {
@@ -96,6 +105,16 @@ public class TileMap implements Disposable {
 			// Detect whale spawns from object layers if present
 			findWhaleObjectSpawns();
 
+			// Prepare debug 1x1 red texture for carpet overlay
+			try {
+				Pixmap pm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+				pm.setColor(1f, 0f, 0f, 0.35f);
+				pm.fill();
+				debugRedTexture = new Texture(pm);
+				pm.dispose();
+				debugRedRegion = new TextureRegion(debugRedTexture);
+			} catch (Exception ignore) {}
+
 		} catch (Exception e) {
 			throw e;
 		}
@@ -124,10 +143,10 @@ public class TileMap implements Disposable {
 							// "set" tileset tiles (ID 10-42) - solid platforms
 							isSolid = true;
 							// solid set tile
-						} else if (tileId >= 43 && tileId <= 46) {
-							// carpet tiles (ID 43-46) - solid platforms
-							isSolid = true;
-							// solid carpet tile
+					} else if (tileId >= 43 && tileId <= 46) {
+						// carpet tiles (ID 43-46) - one-way platforms (not solid in main tile map)
+						isSolid = false;
+						// one-way carpet handled separately in physics
 						} else if (tileId >= 50 && tileId <= 85) {
 							// tile1..tile9 variations (IDs 50-85) - treat as solid bricks
 							isSolid = true;
@@ -310,6 +329,47 @@ public class TileMap implements Disposable {
 		batch.begin();
 	}
 
+	// Debug: draw semi-transparent red overlay over carpet tiles (IDs 43-46)
+	public void renderCarpetDebug(SpriteBatch batch) {
+		if (!useTmxMap || !showCarpetDebug) return;
+		if (debugRedRegion == null) return;
+		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
+		if (layer == null) return;
+		float offsetX = layer.getOffsetX();
+		float offsetY = layer.getOffsetY();
+		for (int y = 0; y < MAP_HEIGHT; y++) {
+			for (int x = 0; x < MAP_WIDTH; x++) {
+				TiledMapTileLayer.Cell cell = layer.getCell(x, y);
+				if (cell == null || cell.getTile() == null) continue;
+				int tileId = cell.getTile().getId();
+				if (tileId >= 43 && tileId <= 46) {
+					float px = x * TILE_SIZE + offsetX;
+					float py = y * TILE_SIZE + offsetY;
+					batch.draw(debugRedRegion, px, py, TILE_SIZE, TILE_SIZE);
+				}
+			}
+		}
+	}
+
+	// Debug: draw physics ONE_WAY bodies (red bars) where Box2D created them
+	public void renderOneWayPhysicsDebug(SpriteBatch batch) {
+		if (!useTmxMap || !showOneWayPhysicsDebug) return;
+		if (debugRedRegion == null) return;
+		if (box2DWorld == null) return;
+		java.util.List<com.badlogic.gdx.physics.box2d.Body> tileBodies = box2DWorld.getTileBodies();
+		if (tileBodies == null) return;
+		for (com.badlogic.gdx.physics.box2d.Body body : tileBodies) {
+			if (!"ONE_WAY".equals(body.getUserData())) continue;
+			com.badlogic.gdx.math.Vector2 p = body.getPosition();
+			float cx = p.x * DEBUG_PPM;
+			float cy = p.y * DEBUG_PPM;
+			// Draw bar with tile width and 8px height centered at body
+			float w = TILE_SIZE;
+			float h = 8f;
+			batch.draw(debugRedRegion, cx - w / 2f, cy - h / 2f, w, h);
+		}
+	}
+
 	public void setView(com.badlogic.gdx.graphics.OrthographicCamera camera) {
 		if (useTmxMap && mapRenderer != null) {
 			mapRenderer.setView(camera);
@@ -415,6 +475,10 @@ public class TileMap implements Disposable {
 		}
 		if (box2DWorld != null) {
 			box2DWorld.dispose();
+		}
+		if (debugRedTexture != null) {
+			debugRedTexture.dispose();
+			debugRedTexture = null;
 		}
 
 	}
