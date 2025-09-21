@@ -5,6 +5,8 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Body;
@@ -65,6 +67,11 @@ public class Player {
 	private static final float CHARGE_BAR_WIDTH = 96f;
 	private static final float CHARGE_BAR_HEIGHT = 22f;
 	private static final float CHARGE_BAR_OFFSET_Y = 72f;
+
+	// Health bar rendering
+	private static Texture healthBarBackground;
+	private static Texture healthBarForeground;
+	private static boolean healthBarTexturesInitialized = false;
 
 	public Player(float x, float y, TileMap tileMap) {
 		position = new Vector2(x, y);
@@ -278,11 +285,31 @@ public class Player {
 
 	public void render(SpriteBatch batch) {
 		if (currentState == PlayerState.DISAPPEARED) { for (Bomb bomb : bombs) bomb.render(batch); return; }
+
+		// Initialize health bar textures if needed
+		initializeHealthBarTextures();
+
+		// Render health bar above player (always visible)
+		float healthBarWidth = 48f;
+		float healthBarHeight = 6f;
+		float healthBarX = position.x + (bounds.width - healthBarWidth) / 2f;
+		float healthBarY = position.y + bounds.height + 2f; // 2 pixels above player
+
+		// Draw background (red)
+		batch.draw(healthBarBackground, healthBarX, healthBarY, healthBarWidth, healthBarHeight);
+
+		// Draw foreground (green) based on health percentage
+		float healthPercentage = (float) health / maxHealth;
+		float currentWidth = healthBarWidth * healthPercentage;
+		batch.draw(healthBarForeground, healthBarX, healthBarY, currentWidth, healthBarHeight);
+
+		// Render player sprite
 		TextureRegion frame = animationManager.getCurrentFrame();
 		if (frame != null) {
 			batch.draw(frame, facingRight ? position.x : position.x + bounds.width, position.y, facingRight ? bounds.width : -bounds.width, bounds.height);
 		}
-		// Draw charging bar above the player
+
+		// Draw charging bar above the health bar
 		if (isChargingBomb && chargeBarFrames != null) {
 			int level = Math.max(1, Math.min(11, (int)Math.ceil(bombCharge01 * 10f) + 1)); // 1..11
 			TextureRegion bar = chargeBarFrames[level - 1];
@@ -377,6 +404,26 @@ public class Player {
 	public Rectangle getBounds() { return bounds; }
 	public int getHealth() { return health; }
 	public int getMaxHealth() { return maxHealth; }
+
+	private static void initializeHealthBarTextures() {
+		if (healthBarTexturesInitialized) return;
+
+		// Create background texture (red)
+		Pixmap bgPixmap = new Pixmap(48, 6, Pixmap.Format.RGBA8888);
+		bgPixmap.setColor(Color.RED);
+		bgPixmap.fill();
+		healthBarBackground = new Texture(bgPixmap);
+		bgPixmap.dispose();
+
+		// Create foreground texture (green)
+		Pixmap fgPixmap = new Pixmap(48, 6, Pixmap.Format.RGBA8888);
+		fgPixmap.setColor(Color.GREEN);
+		fgPixmap.fill();
+		healthBarForeground = new Texture(fgPixmap);
+		fgPixmap.dispose();
+
+		healthBarTexturesInitialized = true;
+	}
 	public PlayerState getCurrentState() { return currentState; }
 	public boolean isFacingRight() { return facingRight; }
 	public int getBombCount() { return bombCount; }

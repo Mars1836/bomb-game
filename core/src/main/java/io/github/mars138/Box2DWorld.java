@@ -40,38 +40,9 @@ public class Box2DWorld implements Disposable {
 				Fixture b = contact.getFixtureB();
 				if (a == null || b == null) return;
 				boolean footInvolved = ("FOOT".equals(a.getUserData())) || ("FOOT".equals(b.getUserData()));
-				// Don't early-return for FOOT if a one-way platform is involved; we must apply custom rule
-				boolean involvesOneWayEarly = false;
-				try {
-					Body _ba = a.getBody();
-					Body _bb = b.getBody();
-					involvesOneWayEarly = "ONE_WAY".equals(_ba.getUserData()) || "ONE_WAY".equals(_bb.getUserData());
-				} catch (Exception ignore) {}
-                if (footInvolved && !involvesOneWayEarly) return;
-				Body bodyA = a.getBody();
-				Body bodyB = b.getBody();
-                // One-way platforms: allow standing from above, pass-through from sides/below (applies to any dynamic actor)
-				boolean aOneWay = "ONE_WAY".equals(bodyA.getUserData());
-				boolean bOneWay = "ONE_WAY".equals(bodyB.getUserData());
-                if (aOneWay || bOneWay) {
-					Body platform = aOneWay ? bodyA : bodyB;
-					Body actor = aOneWay ? bodyB : bodyA;
-                    // We now collide with main body; filter pass handled here
-                    if (actor.getType() == BodyDef.BodyType.DynamicBody) {
-						Vector2 actorPos = actor.getPosition();
-						Vector2 platPos = platform.getPosition();
-                        // Simple and robust: allow collision if actor center is above platform center
-                        boolean actorAbove = actorPos.y >= platPos.y;
-                        if (!actorAbove) {
-							contact.setEnabled(false);
-							return;
-						}
-                        // Clamp downward velocity upon landing
-                        Vector2 vel = actor.getLinearVelocity();
-                        if (vel.y < 0f) actor.setLinearVelocity(vel.x, 0f);
-					}
-				}
+                if (footInvolved) return; // Skip foot collision handling - let Box2D handle normally
 
+                // One-way collision logic removed - all tiles are now solid
                 // Skip legacy player-wall special handling; let Box2D handle normally
 			}
 			@Override public void postSolve(Contact contact, ContactImpulse impulse) { }
@@ -112,57 +83,7 @@ public class Box2DWorld implements Disposable {
 		}
 	}
 
-	public void createDecorativeObjects(TileMap tileMap) { /* removed: keep TMX render only */ }
 
-    // Create one-way platforms for carpet tiles (IDs 43-46 in TMX)
-    public void createOneWayPlatformsFromTmx(TileMap tileMap) {
-        if (tileMap == null || tileMap.getTiledMap() == null) return;
-        TiledMapTileLayer layer = (TiledMapTileLayer) tileMap.getTiledMap().getLayers().get("Tile Layer 1");
-        if (layer == null) return;
-        int mapW = tileMap.getMapWidth();
-        int mapH = tileMap.getMapHeight();
-        int tileSize = tileMap.getTileSize();
-        int created = 0;
-
-        for (int y = 0; y < mapH; y++) {
-            for (int x = 0; x < mapW; x++) {
-                TiledMapTileLayer.Cell cell = layer.getCell(x, y);
-                if (cell == null || cell.getTile() == null) continue;
-                int tileId = cell.getTile().getId();
-                if (tileId >= 43 && tileId <= 46) {
-                    float centerX = (x * tileSize + tileSize / 2f) / PIXELS_PER_METER;
-                    float centerY = ((mapH - 1 - y) * tileSize + tileSize / 2f) / PIXELS_PER_METER;
-
-                    BodyDef bd = new BodyDef();
-                    bd.type = BodyDef.BodyType.StaticBody;
-                    bd.position.set(centerX, centerY);
-                    Body body = world.createBody(bd);
-
-                    // Use a thicker box at the top (8px) for robust catching
-                    PolygonShape thinBox = new PolygonShape();
-                    float half = (tileSize / 2f - 1f) / PIXELS_PER_METER;
-                    float thickness = (8f) / PIXELS_PER_METER;
-                    // place slightly below top edge to catch fast falls (lower by ~1px)
-                    thinBox.setAsBox(half, thickness * 0.5f, new Vector2(0, half - thickness * 0.5f - (1f/PIXELS_PER_METER)), 0);
-
-                    FixtureDef fd = new FixtureDef();
-                    fd.shape = thinBox;
-                    fd.friction = 5.0f;
-                    fd.restitution = 0.0f;
-                    // Collide with player/enemy and FOOT; response handled in preSolve for one-way logic
-                    filterSet(fd.filter, CATEGORY_TILE, (short)(CATEGORY_PLAYER | CATEGORY_ENEMY | CATEGORY_FOOT));
-                    body.createFixture(fd);
-                    thinBox.dispose();
-
-                    body.setUserData("ONE_WAY");
-                    tileBodies.add(body);
-                    created++;
-                }
-            }
-        }
-        // Log how many one-way edges were created to verify carpet parsing
-        System.out.println("ONE_WAY created=" + created);
-    }
 
 	private void createTileBody(int tileX, int tileY, int tileSize, int mapHeight) {
 		float worldX = (tileX * tileSize + tileSize / 2f) / PIXELS_PER_METER;

@@ -3,6 +3,9 @@ package io.github.mars138;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Body;
@@ -18,7 +21,13 @@ public class EnemyCucumber {
 	private boolean facingRight = true;
 	private float speed = 180f; // increased by 1.5x
 	private int health = 100;
+	private int maxHealth = 100;
 	private boolean dead = false;
+
+	// Health bar rendering
+	private static Texture healthBarBackground;
+	private static Texture healthBarForeground;
+	private static boolean healthBarTexturesInitialized = false;
 	private java.util.Set<Bomb> damagedBy = new java.util.HashSet<>();
 	private float hitTimer = 0f;
 	// Prevent AI from overriding physics impulse during knockback
@@ -141,6 +150,25 @@ public class EnemyCucumber {
 
 	public void render(SpriteBatch batch) {
 		if (dead) return;
+
+		// Initialize health bar textures if needed
+		initializeHealthBarTextures();
+
+		// Render health bar above enemy (always visible)
+		float healthBarWidth = 32f;
+		float healthBarHeight = 4f;
+		float healthBarX = position.x + (bounds.width - healthBarWidth) / 2f;
+		float healthBarY = position.y + bounds.height + 2f; // 2 pixels above enemy
+
+		// Draw background (red)
+		batch.draw(healthBarBackground, healthBarX, healthBarY, healthBarWidth, healthBarHeight);
+
+		// Draw foreground (green) based on health percentage
+		float healthPercentage = (float) health / maxHealth;
+		float currentWidth = healthBarWidth * healthPercentage;
+		batch.draw(healthBarForeground, healthBarX, healthBarY, currentWidth, healthBarHeight);
+
+		// Render enemy sprite
 		TextureRegion frame = animationManager.getCurrentFrame();
 		if (frame != null) {
 			// Cucumber base frames face left; invert flip so it faces movement direction
@@ -247,9 +275,33 @@ public class EnemyCucumber {
 	public Body getBody() {
 		return body;
 	}
-	
+
 	public boolean isDead() {
 		return dead;
+	}
+
+	public int getMaxHealth() {
+		return maxHealth;
+	}
+
+	private static void initializeHealthBarTextures() {
+		if (healthBarTexturesInitialized) return;
+
+		// Create background texture (red)
+		Pixmap bgPixmap = new Pixmap(32, 4, Pixmap.Format.RGBA8888);
+		bgPixmap.setColor(Color.RED);
+		bgPixmap.fill();
+		healthBarBackground = new Texture(bgPixmap);
+		bgPixmap.dispose();
+
+		// Create foreground texture (green)
+		Pixmap fgPixmap = new Pixmap(32, 4, Pixmap.Format.RGBA8888);
+		fgPixmap.setColor(Color.GREEN);
+		fgPixmap.fill();
+		healthBarForeground = new Texture(fgPixmap);
+		fgPixmap.dispose();
+
+		healthBarTexturesInitialized = true;
 	}
 
 	private void checkBombBlowing(java.util.List<Bomb> bombs) {

@@ -273,12 +273,12 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         float playerX = playerCenterX - 32f;
         float playerY = playerCenterY - 32f;
         player = new Player(playerX, playerY, tileMap);
-        // Enemy spawns from TMX (multiple supported). If none, spawn defaults.
+        // Enemy spawns from TMX - ONLY spawn enemies that exist in the map
         java.util.List<com.badlogic.gdx.math.Vector2> cucumberSpawns = tileMap.getEnemyCucumberSpawns();
         java.util.List<com.badlogic.gdx.math.Vector2> pirateSpawns = tileMap.getEnemyBaldPirateSpawns();
 
         if (cucumberSpawns != null && !cucumberSpawns.isEmpty()) {
-            System.out.println("DEBUG: Creating " + cucumberSpawns.size() + " cucumber enemies");
+            System.out.println("DEBUG: Creating " + cucumberSpawns.size() + " cucumber enemies from map");
             for (com.badlogic.gdx.math.Vector2 p : cucumberSpawns) {
                 System.out.println("DEBUG: Creating cucumber at " + p.x + ", " + p.y);
                 // Check if spawn position is valid (not in solid tile)
@@ -290,13 +290,11 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
                 }
             }
         } else {
-            float enemyCucumberCenterX = tileMap.hasEnemyCucumberSpawn() ? tileMap.getEnemyCucumberSpawnCenterX() : (playerCenterX + 300f);
-            float enemyCucumberCenterY = tileMap.hasEnemyCucumberSpawn() ? tileMap.getEnemyCucumberSpawnCenterY() : playerCenterY;
-            cucumbers.add(new EnemyCucumber(enemyCucumberCenterX - 32f, enemyCucumberCenterY - 32f, tileMap));
+            System.out.println("DEBUG: No cucumber spawns found in map - skipping cucumber creation");
         }
 
         if (pirateSpawns != null && !pirateSpawns.isEmpty()) {
-            System.out.println("DEBUG: Creating " + pirateSpawns.size() + " pirate enemies");
+            System.out.println("DEBUG: Creating " + pirateSpawns.size() + " pirate enemies from map");
             for (com.badlogic.gdx.math.Vector2 p : pirateSpawns) {
                 System.out.println("DEBUG: Creating pirate at " + p.x + ", " + p.y);
                 // Check if spawn position is valid (not in solid tile)
@@ -308,38 +306,24 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
                 }
             }
         } else {
-            float enemyBaldPirateCenterX = tileMap.hasEnemyBaldPirateSpawn() ? tileMap.getEnemyBaldPirateSpawnCenterX() : (playerCenterX - 300f);
-            float enemyBaldPirateCenterY = tileMap.hasEnemyBaldPirateSpawn() ? tileMap.getEnemyBaldPirateSpawnCenterY() : playerCenterY;
-            pirates.add(new EnemyBaldPirate(enemyBaldPirateCenterX - 32f, enemyBaldPirateCenterY - 32f, tileMap));
+            System.out.println("DEBUG: No pirate spawns found in map - skipping pirate creation");
         }
 
-        // Spawn whales using existing map spawns similar to other enemies
+        // Only spawn whales if they exist in the map
         java.util.List<com.badlogic.gdx.math.Vector2> whaleSpawns = tileMap.getEnemyWhaleSpawns();
         if (whaleSpawns != null && !whaleSpawns.isEmpty()) {
+            System.out.println("DEBUG: Creating " + whaleSpawns.size() + " whale enemies from map");
             for (com.badlogic.gdx.math.Vector2 p : whaleSpawns) {
+                System.out.println("DEBUG: Creating whale at " + p.x + ", " + p.y);
                 if (tileMap.isValidSpawnPosition(p.x, p.y)) {
                     whales.add(new EnemyWhale(p.x - 32f, p.y - 32f, tileMap));
-                }
-            }
-        } else if (pirateSpawns != null && !pirateSpawns.isEmpty()) {
-            // fallback to pirate spawns if whale spawns not defined
-            for (com.badlogic.gdx.math.Vector2 p : pirateSpawns) {
-                if (tileMap.isValidSpawnPosition(p.x, p.y)) {
-                    whales.add(new EnemyWhale(p.x - 32f, p.y - 32f, tileMap));
-                }
-            }
-        } else if (cucumberSpawns != null && !cucumberSpawns.isEmpty()) {
-            // fallback to cucumber spawns
-            for (com.badlogic.gdx.math.Vector2 p : cucumberSpawns) {
-                if (tileMap.isValidSpawnPosition(p.x, p.y)) {
-                    whales.add(new EnemyWhale(p.x - 32f, p.y - 32f, tileMap));
+                    System.out.println("DEBUG: Whale spawn VALID");
+                } else {
+                    System.out.println("DEBUG: Whale spawn INVALID - skipping");
                 }
             }
         } else {
-            // Fallback: one whale near player (right side)
-            float whaleX = playerCenterX + 400f;
-            float whaleY = playerCenterY;
-            whales.add(new EnemyWhale(whaleX - 32f, whaleY - 32f, tileMap));
+            System.out.println("DEBUG: No whale spawns found in map - skipping whale creation");
         }
     }
 
@@ -393,6 +377,9 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         for (EnemyBaldPirate e : pirates) { e.applyBombs(player.getBombs()); }
         for (EnemyWhale e : whales) { e.applyBombs(player.getBombs()); }
 
+        // Check for bomb reignition (blown bombs can be reignited by nearby explosions)
+        checkBombReignition(player.getBombs());
+
         // Apply enemy attack damage to player
         if (!isPaused && !isGameOver) applyEnemyAttacks();
 
@@ -429,10 +416,9 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         // Render foreground layers (above entities)
         tileMap.renderForeground(batch);
 
-        // Debug: overlay carpet tiles in semi-transparent red
-        tileMap.renderCarpetDebug(batch);
-        // Debug: overlay ONE_WAY physics bars (red)
-        tileMap.renderOneWayPhysicsDebug(batch);
+        // Debug overlays disabled as requested
+        // tileMap.renderCarpetDebug(batch);
+        // tileMap.renderOneWayPhysicsDebug(batch);
 
         // Switch to UI camera and render HUD
         uiViewport.apply();
@@ -738,6 +724,30 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             isVictory = true;
             if (victoryTable != null) {
                 victoryTable.setVisible(true);
+            }
+        }
+    }
+
+    private void checkBombReignition(java.util.List<Bomb> bombs) {
+        if (bombs == null || bombs.isEmpty()) return;
+
+        // For each bomb that is currently exploding
+        for (Bomb explodingBomb : bombs) {
+            if (explodingBomb.getCurrentState() == Bomb.BombState.EXPLODING) {
+                // Check all other bombs to see if they can be reignited
+                for (Bomb otherBomb : bombs) {
+                    if (otherBomb != explodingBomb &&
+                        otherBomb.isBlown() &&
+                        otherBomb.canBeReignited() &&
+                        otherBomb.getCurrentState() == Bomb.BombState.BOMB_BLOWN) {
+
+                        // Check if the blown bomb is within explosion range
+                        if (explodingBomb.isInExplosionRange(otherBomb.getPosition(), otherBomb.getBounds().width, otherBomb.getBounds().height)) {
+                            System.out.println("DEBUG: Reigniting blown bomb!");
+                            otherBomb.reignite();
+                        }
+                    }
+                }
             }
         }
     }
