@@ -375,7 +375,6 @@ public class TileMap implements Disposable {
 		return "(0, 0)";
 	}
 
-		// Debug method to get tile ID at specific position
 	public int getTileIdAtPixel(float pixelX, float pixelY) {
 		if (pixelX < 0 || pixelY < 0) return 0;
 

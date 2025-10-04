@@ -14,6 +14,13 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.ui.ImageButton;
+import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
+import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
 public class MenuScreen implements Screen {
     private SpriteBatch batch;
@@ -28,6 +35,9 @@ public class MenuScreen implements Screen {
     private Vector3 touchPos;
     private boolean buttonHovered = false;
     private Texture whiteTexture;
+    private Stage uiStage;
+    private ImageButton btnAudioToggle;
+    private boolean audioEnabled = true;
 
     public MenuScreen() {
         // Create render tools
@@ -58,6 +68,13 @@ public class MenuScreen implements Screen {
 
         // Create white texture for button background
         whiteTexture = createWhiteTexture();
+
+        // Initialize UI stage for audio button
+        uiStage = new Stage(viewport);
+        createAudioToggleButton();
+
+        // Set input processor
+        Gdx.input.setInputProcessor(uiStage);
     }
 
     @Override
@@ -94,12 +111,10 @@ public class MenuScreen implements Screen {
         float gap = 24f;
         float topY = Gdx.graphics.getHeight() * 0.55f;
         btnBot.set(centerX, topY, buttonWidth, buttonHeight);
-        btnPvp.set(centerX, topY - (buttonHeight + gap), buttonWidth, buttonHeight);
-        btnExit.set(centerX, topY - 2f * (buttonHeight + gap), buttonWidth, buttonHeight);
+        btnExit.set(centerX, topY - (buttonHeight + gap), buttonWidth, buttonHeight);
 
         // Helper to draw a button
-        drawButton(batch, btnBot, "DANH BOT");
-        drawButton(batch, btnPvp, "DANH NGUOI");
+        drawButton(batch, btnBot, "START GAME");
         drawButton(batch, btnExit, "THOAT");
 
         // Draw instructions
@@ -110,6 +125,10 @@ public class MenuScreen implements Screen {
         instructionFont.draw(batch, instruction, instructionX, instructionY);
 
         batch.end();
+
+        // Render UI stage (audio button)
+        uiStage.act(Gdx.graphics.getDeltaTime());
+        uiStage.draw();
     }
 
     private void handleInput() {
@@ -119,9 +138,6 @@ public class MenuScreen implements Screen {
             viewport.unproject(touchPos);
             if (btnBot.contains(touchPos.x, touchPos.y)) {
                 ((Main) Gdx.app.getApplicationListener()).setScreen(new MapSelectionScreen());
-            } else if (btnPvp.contains(touchPos.x, touchPos.y)) {
-                // TODO: replace with multiplayer screen when ready
-                ((Main) Gdx.app.getApplicationListener()).setScreen(new GameScreen());
             } else if (btnExit.contains(touchPos.x, touchPos.y)) {
                 Gdx.app.exit();
             }
@@ -177,6 +193,73 @@ public class MenuScreen implements Screen {
         return texture;
     }
 
+    private void createAudioToggleButton() {
+        // Load audio button textures
+        Texture audioOnTexture = new Texture(Gdx.files.internal("audio/audio-on-v2.png"));
+        Texture audioOffTexture = new Texture(Gdx.files.internal("audio/audio-off-v2.png"));
+
+        // Create drawables
+        Drawable audioOnDrawable = new TextureRegionDrawable(new TextureRegion(audioOnTexture));
+        Drawable audioOffDrawable = new TextureRegionDrawable(new TextureRegion(audioOffTexture));
+
+        // Create ImageButton style
+        com.badlogic.gdx.scenes.scene2d.ui.ImageButton.ImageButtonStyle audioStyle = new com.badlogic.gdx.scenes.scene2d.ui.ImageButton.ImageButtonStyle();
+        audioStyle.imageUp = audioEnabled ? audioOnDrawable : audioOffDrawable;
+        audioStyle.imageDown = audioEnabled ? audioOffDrawable : audioOnDrawable;
+
+        // Create the button
+        btnAudioToggle = new ImageButton(audioStyle);
+
+        // Position the button (top-left)
+        btnAudioToggle.setPosition(20, Gdx.graphics.getHeight() - 100);
+        btnAudioToggle.setSize(80, 80);
+
+        // Add click listener
+        btnAudioToggle.addListener(new ClickListener() {
+            @Override
+            public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                toggleAudio();
+                return true;
+            }
+        });
+
+        // Add to stage
+        uiStage.addActor(btnAudioToggle);
+    }
+
+    private void toggleAudio() {
+        audioEnabled = !audioEnabled;
+
+        // Update AudioManager if available
+        AudioManager audioManager = AudioManager.getInstance();
+        if (audioManager != null) {
+            audioManager.setMusicEnabled(audioEnabled);
+            audioManager.setSoundEnabled(audioEnabled);
+        }
+
+        // Update button appearance
+        updateAudioButtonAppearance();
+
+        Gdx.app.log("MenuScreen", "Audio " + (audioEnabled ? "enabled" : "disabled"));
+    }
+
+    private void updateAudioButtonAppearance() {
+        if (btnAudioToggle != null) {
+            // Load textures again to create new drawables
+            Texture audioOnTexture = new Texture(Gdx.files.internal("audio/audio-on-v2.png"));
+            Texture audioOffTexture = new Texture(Gdx.files.internal("audio/audio-off-v2.png"));
+
+            Drawable audioOnDrawable = new TextureRegionDrawable(new TextureRegion(audioOnTexture));
+            Drawable audioOffDrawable = new TextureRegionDrawable(new TextureRegion(audioOffTexture));
+
+            com.badlogic.gdx.scenes.scene2d.ui.ImageButton.ImageButtonStyle audioStyle = new com.badlogic.gdx.scenes.scene2d.ui.ImageButton.ImageButtonStyle();
+            audioStyle.imageUp = audioEnabled ? audioOnDrawable : audioOffDrawable;
+            audioStyle.imageDown = audioEnabled ? audioOffDrawable : audioOnDrawable;
+
+            btnAudioToggle.setStyle(audioStyle);
+        }
+    }
+
     @Override
     public void dispose() {
         batch.dispose();
@@ -185,6 +268,9 @@ public class MenuScreen implements Screen {
         instructionFont.dispose();
         if (whiteTexture != null) {
             whiteTexture.dispose();
+        }
+        if (uiStage != null) {
+            uiStage.dispose();
         }
     }
 }

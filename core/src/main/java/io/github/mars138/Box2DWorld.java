@@ -54,13 +54,6 @@ public class Box2DWorld implements Disposable {
 		}
 		tileBodies.clear();
 
-		int solidCount = 0;
-		for (int y = 0; y < mapData.length; y++) {
-			for (int x = 0; x < mapData[y].length; x++) {
-				if (mapData[y][x] == 1) solidCount++;
-			}
-		}
-		// solid tiles count
 
 		// Merge contiguous solid tiles horizontally per row to avoid internal seams
 		for (int y = 0; y < mapData.length; y++) {

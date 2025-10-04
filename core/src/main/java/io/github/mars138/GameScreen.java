@@ -14,6 +14,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.ui.ImageButton;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
@@ -34,7 +35,6 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     private ArrayList<EnemyCucumber> cucumbers = new ArrayList<>();
     private ArrayList<EnemyBaldPirate> pirates = new ArrayList<>();
     private ArrayList<EnemyWhale> whales = new ArrayList<>();
-    private float gameTime = 0f;
     private float enemyAttackCooldown = 0f;
     private OrthographicCamera camera;
     private OrthographicCamera uiCamera;
@@ -43,7 +43,9 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     private Stage uiStage;
     private Skin uiSkin;
     private TextButton btnLeft, btnRight, btnJump, btnBomb, btnPause;
+    private com.badlogic.gdx.scenes.scene2d.ui.ImageButton btnAudioToggle;
     private boolean isPaused = false;
+    private boolean audioEnabled = true;
     private com.badlogic.gdx.scenes.scene2d.ui.Table pauseTable;
     private boolean isGameOver = false;
     private com.badlogic.gdx.scenes.scene2d.ui.Table gameOverTable;
@@ -55,12 +57,17 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     private boolean isVictory = false;
     private com.badlogic.gdx.scenes.scene2d.ui.Table victoryTable;
 
+    // Audio management
+    private AudioManager audioManager;
+
     public GameScreen() {
         this("map/map_big_1.tmx"); // Default map
     }
 
     public GameScreen(String mapFile) {
         this.selectedMapFile = mapFile;
+        // Initialize audio manager
+        audioManager = AudioManager.getInstance();
         // Create render tools
         batch = new SpriteBatch();
         font = new BitmapFont();
@@ -102,6 +109,9 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         btnBomb = new TextButton("BOMB", roundStyle);
         btnPause = new TextButton("Pause", roundStyle);
 
+        // Create audio toggle button
+        createAudioToggleButton();
+
         // Left cluster (bottom-left)
         Table leftTable = new Table();
         leftTable.setFillParent(true);
@@ -125,6 +135,13 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         pauseBtnTable.top().right().pad(10);
         pauseBtnTable.add(btnPause).width(mobileBtnSize * 0.6f).height(mobileBtnSize * 0.6f);
         uiStage.addActor(pauseBtnTable);
+
+        // Audio toggle button (top-left)
+        com.badlogic.gdx.scenes.scene2d.ui.Table audioBtnTable = new com.badlogic.gdx.scenes.scene2d.ui.Table();
+        audioBtnTable.setFillParent(true);
+        audioBtnTable.top().left().pad(10);
+        audioBtnTable.add(btnAudioToggle).width(80).height(80);
+        uiStage.addActor(audioBtnTable);
 
         // Input listeners (press/hold behavior)
         btnLeft.addListener(new ClickListener() {
@@ -165,6 +182,10 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
                 isPaused = true;
                 if (pauseTable != null) pauseTable.setVisible(true);
+                // Pause background music
+                if (audioManager != null) {
+                    audioManager.pauseBackgroundMusic();
+                }
                 return true;
             }
         });
@@ -185,6 +206,10 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
                 isPaused = false;
                 pauseTable.setVisible(false);
+                // Resume background music
+                if (audioManager != null) {
+                    audioManager.resumeBackgroundMusic();
+                }
                 return true;
             }
         });
@@ -192,6 +217,10 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
                 isPaused = false;
                 pauseTable.setVisible(false);
+                // Stop background music when exiting to menu
+                if (audioManager != null) {
+                    audioManager.stopBackgroundMusic();
+                }
                 ((Main) Gdx.app.getApplicationListener()).setScreen(new MenuScreen());
                 return true;
             }
@@ -212,12 +241,20 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
         btnPlayAgain.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
             @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                // Stop current background music before starting new game
+                if (audioManager != null) {
+                    audioManager.stopBackgroundMusic();
+                }
                 ((Main) Gdx.app.getApplicationListener()).setScreen(new GameScreen());
                 return true;
             }
         });
         btnGoMenu.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
             @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                // Stop background music when exiting to menu
+                if (audioManager != null) {
+                    audioManager.stopBackgroundMusic();
+                }
                 ((Main) Gdx.app.getApplicationListener()).setScreen(new MenuScreen());
                 return true;
             }
@@ -238,12 +275,20 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
         btnNextMap.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
             @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                // Stop background music when going to map selection
+                if (audioManager != null) {
+                    audioManager.stopBackgroundMusic();
+                }
                 ((Main) Gdx.app.getApplicationListener()).setScreen(new MapSelectionScreen());
                 return true;
             }
         });
         btnVictoryMenu.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
             @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                // Stop background music when exiting to menu
+                if (audioManager != null) {
+                    audioManager.stopBackgroundMusic();
+                }
                 ((Main) Gdx.app.getApplicationListener()).setScreen(new MenuScreen());
                 return true;
             }
@@ -305,6 +350,13 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     public void show() {
         // Called when this screen becomes the current screen
         initializeGame();
+        // Start background music
+        if (audioManager != null) {
+            audioManager.playBackgroundMusic();
+            // Sync audio state with button
+            audioEnabled = audioManager.isMusicEnabled();
+            updateAudioButtonAppearance();
+        }
     }
 
     @Override
@@ -315,9 +367,6 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             ScreenUtils.clear(0.1f, 0.1f, 0.2f, 1f);
             return;
         }
-
-        // Accumulate total elapsed time in this screen
-        gameTime += delta;
 
         // Update game logic
         // Step physics once per frame via TileMap's world
@@ -389,10 +438,6 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
         // Render foreground layers (above entities)
         tileMap.renderForeground(batch);
-
-        // Debug overlays disabled as requested
-        // tileMap.renderCarpetDebug(batch);
-        // tileMap.renderOneWayPhysicsDebug(batch);
 
         // Switch to UI camera and render HUD
         uiViewport.apply();
@@ -496,6 +541,10 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     @Override
     public void hide() {
         // Called when this screen is no longer the current screen
+        // Stop background music when leaving the game screen
+        if (audioManager != null) {
+            audioManager.stopBackgroundMusic();
+        }
     }
 
     private void applyEnemyAttacks() {
@@ -561,6 +610,10 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
     @Override
     public void dispose() {
+        // Stop background music when leaving game screen
+        if (audioManager != null) {
+            audioManager.stopBackgroundMusic();
+        }
         batch.dispose();
         font.dispose();
         if (tileMap != null) {
@@ -632,6 +685,68 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
                     }
                 }
             }
+        }
+    }
+
+    private void createAudioToggleButton() {
+        // Load audio button textures
+        Texture audioOnTexture = new Texture(Gdx.files.internal("audio/audio-on-v2.png"));
+        Texture audioOffTexture = new Texture(Gdx.files.internal("audio/audio-off-v2.png"));
+        uiDisposables.add(audioOnTexture);
+        uiDisposables.add(audioOffTexture);
+
+        // Create drawables
+        Drawable audioOnDrawable = new TextureRegionDrawable(new TextureRegion(audioOnTexture));
+        Drawable audioOffDrawable = new TextureRegionDrawable(new TextureRegion(audioOffTexture));
+
+        // Create ImageButton style
+        com.badlogic.gdx.scenes.scene2d.ui.ImageButton.ImageButtonStyle audioStyle = new com.badlogic.gdx.scenes.scene2d.ui.ImageButton.ImageButtonStyle();
+        audioStyle.imageUp = audioEnabled ? audioOnDrawable : audioOffDrawable;
+        audioStyle.imageDown = audioEnabled ? audioOffDrawable : audioOnDrawable;
+
+        // Create the button
+        btnAudioToggle = new ImageButton(audioStyle);
+
+        // Add click listener
+        btnAudioToggle.addListener(new ClickListener() {
+            @Override
+            public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                toggleAudio();
+                return true;
+            }
+        });
+    }
+
+    private void toggleAudio() {
+        audioEnabled = !audioEnabled;
+
+        if (audioManager != null) {
+            audioManager.setMusicEnabled(audioEnabled);
+            audioManager.setSoundEnabled(audioEnabled);
+        }
+
+        // Update button appearance
+        updateAudioButtonAppearance();
+
+        Gdx.app.log("GameScreen", "Audio " + (audioEnabled ? "enabled" : "disabled"));
+    }
+
+    private void updateAudioButtonAppearance() {
+        if (btnAudioToggle != null) {
+            // Load textures again to create new drawables
+            Texture audioOnTexture = new Texture(Gdx.files.internal("audio/audio-on-v2.png"));
+            Texture audioOffTexture = new Texture(Gdx.files.internal("audio/audio-off-v2.png"));
+            uiDisposables.add(audioOnTexture);
+            uiDisposables.add(audioOffTexture);
+
+            Drawable audioOnDrawable = new TextureRegionDrawable(new TextureRegion(audioOnTexture));
+            Drawable audioOffDrawable = new TextureRegionDrawable(new TextureRegion(audioOffTexture));
+
+            com.badlogic.gdx.scenes.scene2d.ui.ImageButton.ImageButtonStyle audioStyle = new com.badlogic.gdx.scenes.scene2d.ui.ImageButton.ImageButtonStyle();
+            audioStyle.imageUp = audioEnabled ? audioOnDrawable : audioOffDrawable;
+            audioStyle.imageDown = audioEnabled ? audioOffDrawable : audioOnDrawable;
+
+            btnAudioToggle.setStyle(audioStyle);
         }
     }
 }

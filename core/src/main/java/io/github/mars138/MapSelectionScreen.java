@@ -34,7 +34,7 @@ public class MapSelectionScreen implements Screen {
     private Texture whiteTexture;
 
     // Map information
-    private String[] mapNames = {"MAP 1", "MAP 2", "MAP 3"};
+    private String[] mapNames = {"LEVEL 1", "LEVEL 2", "LEVEL 3"};
     private String[] mapFiles = {"map/map_big_1.tmx", "map/map_big_2.tmx", "map/map_big_3.tmx"};
 
     public MapSelectionScreen() {
@@ -90,7 +90,7 @@ public class MapSelectionScreen implements Screen {
         batch.begin();
 
         // Draw title
-        String title = "CHON MAP";
+        String title = "CHON LEVEL";
         float titleWidth = titleFont.draw(batch, title, 0, 0).width;
         float titleX = (Gdx.graphics.getWidth() - titleWidth) / 2f;
         float titleY = Gdx.graphics.getHeight() * 0.85f;
@@ -115,7 +115,7 @@ public class MapSelectionScreen implements Screen {
         drawButton(batch, btnBack, "QUAY LAI");
 
         // Draw instructions
-        String instruction = "Chon map de bat dau chien dau";
+        String instruction = "Chon level de bat dau chien dau";
         float instructionWidth = instructionFont.draw(batch, instruction, 0, 0).width;
         float instructionX = (Gdx.graphics.getWidth() - instructionWidth) / 2f;
         float instructionY = btnBack.y - 40f;

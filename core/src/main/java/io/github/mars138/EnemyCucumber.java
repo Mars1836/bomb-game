@@ -372,6 +372,8 @@ public class EnemyCucumber {
 				float bombCenterY = bombPos.y + 24f;
 				// Apply small explosion force for visual effect
 				tileMap.getBox2DWorld().applyExplosionForce(bombCenterX, bombCenterY, 32f, 2.0f);
+				// Play boom sound effect
+				AudioManager.getInstance().playBoomSound();
 			}
 
 			targetBomb = null; // Clear target after blowing

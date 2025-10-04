@@ -189,6 +189,8 @@ public class Bomb implements Disposable {
                     float bombCenterY = position.y + BOMB_SIZE / 2f;
 					// Boost force a bit so enemies bounce noticeably
 					box2DWorld.applyExplosionForce(bombCenterX, bombCenterY, EXPLOSION_RADIUS, 12.0f);
+                    // Play boom sound effect
+                    AudioManager.getInstance().playBoomSound();
                     hasExploded = true;
                 }
 
