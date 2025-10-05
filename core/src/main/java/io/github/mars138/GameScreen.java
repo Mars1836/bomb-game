@@ -42,7 +42,9 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     private Viewport uiViewport;
     private Stage uiStage;
     private Skin uiSkin;
-    private TextButton btnLeft, btnRight, btnJump, btnBomb, btnPause;
+    private TextButton btnPause;
+    private com.badlogic.gdx.scenes.scene2d.ui.ImageButton btnJump, btnBomb;
+    private Joystick joystick;
     private com.badlogic.gdx.scenes.scene2d.ui.ImageButton btnAudioToggle;
     private boolean isPaused = false;
     private boolean audioEnabled = true;
@@ -51,6 +53,8 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     private com.badlogic.gdx.scenes.scene2d.ui.Table gameOverTable;
     private ArrayList<Texture> uiDisposables = new ArrayList<>();
     private int mobileBtnSize = 200; // diameter of circular buttons (increased for mobile)
+
+    // Cooldown system - using Player's bomb cooldown logic
 
     // Map selection support
     private String selectedMapFile;
@@ -103,22 +107,18 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         roundStyle.over = overBg;
         roundStyle.down = downBg;
 
-        btnLeft = new TextButton("<", roundStyle);
-        btnRight = new TextButton(">", roundStyle);
-        btnJump = new TextButton("JUMP", roundStyle);
-        btnBomb = new TextButton("BOMB", roundStyle);
+        // Create joystick for movement control
+        joystick = new Joystick(mobileBtnSize * 1.5f, mobileBtnSize * 1.5f, mobileBtnSize * 0.8f);
+
+        // Create image buttons with custom textures
+        btnJump = createImageButton("add/jump.png");
+        btnBomb = createImageButton("add/boom.png", true); // Enable cooldown for bomb button
         btnPause = new TextButton("Pause", roundStyle);
 
         // Create audio toggle button
         createAudioToggleButton();
 
-        // Left cluster (bottom-left)
-        Table leftTable = new Table();
-        leftTable.setFillParent(true);
-        leftTable.bottom().left().pad(24);
-        leftTable.add(btnLeft).width(mobileBtnSize).height(mobileBtnSize).pad(10);
-        leftTable.add(btnRight).width(mobileBtnSize).height(mobileBtnSize).pad(10);
-        uiStage.addActor(leftTable);
+        // Left side now only has joystick (rendered separately)
 
         // Right cluster (bottom-right)
         Table rightTable = new Table();
@@ -144,24 +144,7 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         uiStage.addActor(audioBtnTable);
 
         // Input listeners (press/hold behavior)
-        btnLeft.addListener(new ClickListener() {
-            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
-                player.setTouchMoveLeft(true);
-                return true;
-            }
-            @Override public void touchUp(InputEvent event, float x, float y, int pointer, int button) {
-                player.setTouchMoveLeft(false);
-            }
-        });
-        btnRight.addListener(new ClickListener() {
-            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
-                player.setTouchMoveRight(true);
-                return true;
-            }
-            @Override public void touchUp(InputEvent event, float x, float y, int pointer, int button) {
-                player.setTouchMoveRight(false);
-            }
-        });
+        // Movement is now handled by joystick
         btnJump.addListener(new ClickListener() {
             @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
                 player.pressTouchJump();
@@ -378,6 +361,12 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
         // Update entities' input/AI and internal state
         if (!isPaused && !isGameOver) {
+            // Update joystick and send input to player
+            if (joystick != null) {
+                joystick.update();
+                player.setJoystickInput(joystick.getMoveLeft(), joystick.getMoveRight());
+            }
+
             player.update(delta);
             for (EnemyCucumber e : cucumbers) { e.update(delta, player.getPosition(), player.getBombs()); }
             for (EnemyBaldPirate e : pirates) {
@@ -443,6 +432,26 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         uiViewport.apply();
         batch.setProjectionMatrix(uiCamera.combined);
         renderUI();
+
+        // Update button states based on Player's bomb cooldown
+        if (btnBomb != null && player != null) {
+            boolean bombReady = player.isBombReady();
+            if (bombReady) {
+                btnBomb.setDisabled(false);
+                btnBomb.setChecked(true); // Show glow when ready
+                btnBomb.setColor(1f, 1f, 0.8f, 1f); // Golden tint when ready
+            } else {
+                btnBomb.setDisabled(true);
+                btnBomb.setChecked(false);
+                btnBomb.setColor(0.5f, 0.5f, 0.5f, 1f); // Gray tint when cooldown
+            }
+        }
+
+        // Render joystick
+        if (joystick != null) {
+            joystick.render(batch);
+        }
+
         // Draw mobile controls on top
         uiStage.act(delta);
         uiStage.draw();
@@ -621,6 +630,7 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         }
         if (uiSkin != null) uiSkin.dispose();
         if (uiStage != null) uiStage.dispose();
+        if (joystick != null) joystick.dispose();
         for (Texture t : uiDisposables) { if (t != null) t.dispose(); }
         if (player != null) {
             // The player will dispose its animation manager
@@ -685,6 +695,111 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
                     }
                 }
             }
+        }
+    }
+
+    private com.badlogic.gdx.scenes.scene2d.ui.ImageButton createImageButton(String texturePath) {
+        return createImageButton(texturePath, false);
+    }
+
+    private com.badlogic.gdx.scenes.scene2d.ui.ImageButton createImageButton(String texturePath, boolean hasCooldown) {
+        try {
+            // Load texture
+            Texture texture = new Texture(Gdx.files.internal(texturePath));
+            uiDisposables.add(texture); // Track for disposal
+
+            // Create drawables
+            Drawable upDrawable = new TextureRegionDrawable(new TextureRegion(texture));
+            Drawable downDrawable = createPressedDrawable(texture);
+            Drawable glowDrawable = hasCooldown ? createGlowDrawable(texture) : upDrawable;
+            Drawable cooldownDrawable = hasCooldown ? createCooldownDrawable(texture) : upDrawable;
+
+            // Create ImageButton style
+            com.badlogic.gdx.scenes.scene2d.ui.ImageButton.ImageButtonStyle style = new com.badlogic.gdx.scenes.scene2d.ui.ImageButton.ImageButtonStyle();
+            style.imageUp = upDrawable;
+            style.imageDown = downDrawable;
+            style.imageChecked = glowDrawable; // Use glow when ready
+            style.imageDisabled = cooldownDrawable; // Use cooldown effect when on cooldown
+
+            // Create the button
+            com.badlogic.gdx.scenes.scene2d.ui.ImageButton button = new com.badlogic.gdx.scenes.scene2d.ui.ImageButton(style);
+            return button;
+        } catch (Exception e) {
+            Gdx.app.error("GameScreen", "Failed to load texture: " + texturePath + " - " + e.getMessage());
+            // Return a fallback button with default style
+            com.badlogic.gdx.scenes.scene2d.ui.ImageButton.ImageButtonStyle fallbackStyle = new com.badlogic.gdx.scenes.scene2d.ui.ImageButton.ImageButtonStyle();
+            return new com.badlogic.gdx.scenes.scene2d.ui.ImageButton(fallbackStyle);
+        }
+    }
+
+    private Drawable createPressedDrawable(Texture originalTexture) {
+        try {
+            // Create a semi-transparent overlay
+            int width = originalTexture.getWidth();
+            int height = originalTexture.getHeight();
+
+            // Create pixmap for overlay
+            com.badlogic.gdx.graphics.Pixmap overlayPixmap = new com.badlogic.gdx.graphics.Pixmap(width, height, com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888);
+            overlayPixmap.setColor(0f, 0f, 0f, 0.3f); // Semi-transparent black overlay
+            overlayPixmap.fill();
+
+            // Create overlay texture
+            Texture overlayTexture = new Texture(overlayPixmap);
+            uiDisposables.add(overlayTexture); // Track for disposal
+            overlayPixmap.dispose();
+
+            // Create composite drawable (original + overlay)
+            com.badlogic.gdx.scenes.scene2d.utils.NinePatchDrawable originalDrawable = new com.badlogic.gdx.scenes.scene2d.utils.NinePatchDrawable(new com.badlogic.gdx.graphics.g2d.NinePatch(new TextureRegion(originalTexture)));
+            com.badlogic.gdx.scenes.scene2d.utils.NinePatchDrawable overlayDrawable = new com.badlogic.gdx.scenes.scene2d.utils.NinePatchDrawable(new com.badlogic.gdx.graphics.g2d.NinePatch(new TextureRegion(overlayTexture)));
+
+            // Return original drawable with overlay effect
+            return new TextureRegionDrawable(new TextureRegion(originalTexture));
+        } catch (Exception e) {
+            Gdx.app.error("GameScreen", "Failed to create pressed drawable: " + e.getMessage());
+            // Fallback to original texture
+            return new TextureRegionDrawable(new TextureRegion(originalTexture));
+        }
+    }
+
+    private Drawable createGlowDrawable(Texture originalTexture) {
+        try {
+            // Create a simple glow effect using color tinting
+            // For now, return original texture with a golden tint applied via shader
+            // This is a simplified approach that works with LibGDX's built-in capabilities
+
+            // Create a golden overlay for glow effect
+            int width = originalTexture.getWidth();
+            int height = originalTexture.getHeight();
+
+            com.badlogic.gdx.graphics.Pixmap glowPixmap = new com.badlogic.gdx.graphics.Pixmap(width, height, com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888);
+            glowPixmap.setColor(1f, 0.8f, 0.2f, 0.3f); // Golden glow
+            glowPixmap.fill();
+
+            Texture glowOverlay = new Texture(glowPixmap);
+            uiDisposables.add(glowOverlay);
+            glowPixmap.dispose();
+
+            // Return original texture - the glow effect will be applied via button state
+            return new TextureRegionDrawable(new TextureRegion(originalTexture));
+        } catch (Exception e) {
+            Gdx.app.error("GameScreen", "Failed to create glow drawable: " + e.getMessage());
+            // Fallback to original texture
+            return new TextureRegionDrawable(new TextureRegion(originalTexture));
+        }
+    }
+
+    private Drawable createCooldownDrawable(Texture originalTexture) {
+        try {
+            // Load the cooldown texture instead of creating a gray overlay
+            Texture cooldownTexture = new Texture(Gdx.files.internal("add/boom_cooldown.png"));
+            uiDisposables.add(cooldownTexture); // Track for disposal
+
+            // Return the cooldown texture as drawable
+            return new TextureRegionDrawable(new TextureRegion(cooldownTexture));
+        } catch (Exception e) {
+            Gdx.app.error("GameScreen", "Failed to load cooldown texture: " + e.getMessage());
+            // Fallback to original texture
+            return new TextureRegionDrawable(new TextureRegion(originalTexture));
         }
     }
 

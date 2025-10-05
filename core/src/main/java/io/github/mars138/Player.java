@@ -48,10 +48,12 @@ public class Player {
 	// Brief window to avoid input overriding physics knockback
 	private float knockbackLockSeconds = 0f;
 
-	private boolean touchMoveLeft = false;
-	private boolean touchMoveRight = false;
 	private boolean touchJumpPressed = false;
 	private boolean touchBombPressed = false;
+
+	// Simple joystick input (digital only)
+	private boolean joystickMoveLeft = false;
+	private boolean joystickMoveRight = false;
 	// Track UI bomb hold transitions to throw only on release
 	private boolean uiBombWasCharging = false;
 
@@ -97,8 +99,9 @@ public class Player {
 
 	private void handleInput() {
 		if (currentState == PlayerState.DEAD) return;
-		moveLeft = Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT) || touchMoveLeft;
-		moveRight = Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT) || touchMoveRight;
+		// Use joystick input if available, otherwise fall back to keyboard
+		moveLeft = Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT) || joystickMoveLeft;
+		moveRight = Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT) || joystickMoveRight;
 		// Bomb charge (keyboard SPACE hold)
 		boolean spaceHeld = Gdx.input.isKeyPressed(Input.Keys.SPACE);
 		if (spaceHeld && !isChargingBomb && bombCooldown <= 0f) {
@@ -434,11 +437,18 @@ public class Player {
 	public void setSpeed(float speed) { this.speed = speed; }
 	public void setJumpForce(float jumpForce) { this.jumpForce = jumpForce; }
 
-	public void setTouchMoveLeft(boolean down) { this.touchMoveLeft = down; }
-	public void setTouchMoveRight(boolean down) { this.touchMoveRight = down; }
 	public void pressTouchJump() { this.touchJumpPressed = true; }
 	public void pressTouchBomb() { this.touchBombPressed = true; }
 	public void releaseTouchBomb() { this.touchBombPressed = false; }
+
+	// Getter for bomb cooldown status
+	public boolean isBombReady() { return bombCooldown <= 0f; }
+
+	// Simple joystick input methods
+	public void setJoystickInput(boolean left, boolean right) {
+		this.joystickMoveLeft = left;
+		this.joystickMoveRight = right;
+	}
 
 	public enum PlayerState { IDLE, RUN, JUMP, FALL, HIT, DEAD, DISAPPEARED, DOOR_IN, DOOR_OUT }
 }
