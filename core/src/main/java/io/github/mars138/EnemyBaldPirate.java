@@ -17,8 +17,8 @@ public class EnemyBaldPirate {
 	private Body body;
 	private boolean facingRight = true;
 	private float speed = 110f;
-	private int health = 100;
-	private int maxHealth = 100;
+	private int health = 50;
+	private int maxHealth = 50;
 	private boolean dead = false;
 
 	// Health bar rendering
@@ -29,6 +29,10 @@ public class EnemyBaldPirate {
 	private float hitTimer = 0f;
 	// Prevent AI from overriding physics impulse during knockback
 	private float knockbackLockSeconds = 0f;
+	// Stun effect from player explosion skill
+	private float stunTimer = 0f;
+	private static final float STUN_DURATION = 1f; // 1 second stun
+	private boolean hitByExplosion = false; // Track if hit by explosion skill
 	// Simple attack state
 	private float attackTimer = 0f;
 	private float attackCooldown = 0f;
@@ -66,6 +70,9 @@ public class EnemyBaldPirate {
 		// Count down knockback lock
 		if (knockbackLockSeconds > 0f) knockbackLockSeconds = Math.max(0f, knockbackLockSeconds - delta);
 
+		// Count down stun timer
+		if (stunTimer > 0f) stunTimer = Math.max(0f, stunTimer - delta);
+
 		// Provide chase target to FollowAI (bomb target if set, else player center)
 		if (ai instanceof FollowAI) {
 			Vector2 playerCenter = new Vector2(playerPos.x + 32f, playerPos.y + 32f);
@@ -84,27 +91,33 @@ public class EnemyBaldPirate {
 		}
 		if (attackWindup > 0f) attackWindup -= delta;
 
-		// During knockback, skip AI-driven movement to preserve explosion impulse
-		if (knockbackLockSeconds <= 0f) {
+		// During knockback or stun, skip AI-driven movement to preserve explosion impulse
+		if (knockbackLockSeconds <= 0f && stunTimer <= 0f) {
 			facingRight = ai.update(delta, tileMap, position, bounds, body, facingRight, speed);
 		}
-		if (hitTimer > 0f) hitTimer -= delta;
-
-		// Check attack trigger using player center
-		Vector2 playerCenter = new Vector2(playerPos.x + 32f, playerPos.y + 32f);
-		float botCenterX = position.x + bounds.width * 0.5f;
-		float dx = playerCenter.x - botCenterX;
-		float dy = playerCenter.y - (position.y + bounds.height * 0.5f);
-		boolean inHorizontal = Math.abs(dx) <= ATTACK_RANGE_PX;
-		boolean inVertical = Math.abs(dy) <= (bounds.height * 0.6f);
-
-		// Start windup on first contact; don't cancel if target moves away
-		if (attackCooldown <= 0f && attackTimer <= 0f && inHorizontal && inVertical && !preparingAttack && attackWindup <= 0f) {
-			preparingAttack = true;
-			attackWindup = ATTACK_WINDUP;
+		if (hitTimer > 0f) {
+			hitTimer -= delta;
+		} else {
+			hitByExplosion = false; // Reset explosion hit flag when hit timer ends
 		}
-		// While preparing/attacking, stop moving
-		if (preparingAttack || attackTimer > 0f) {
+
+		// Check attack trigger using player center - but not when stunned
+		if (stunTimer <= 0f) {
+			Vector2 playerCenter = new Vector2(playerPos.x + 32f, playerPos.y + 32f);
+			float botCenterX = position.x + bounds.width * 0.5f;
+			float dx = playerCenter.x - botCenterX;
+			float dy = playerCenter.y - (position.y + bounds.height * 0.5f);
+			boolean inHorizontal = Math.abs(dx) <= ATTACK_RANGE_PX;
+			boolean inVertical = Math.abs(dy) <= (bounds.height * 0.6f);
+
+			// Start windup on first contact; don't cancel if target moves away
+			if (attackCooldown <= 0f && attackTimer <= 0f && inHorizontal && inVertical && !preparingAttack && attackWindup <= 0f) {
+				preparingAttack = true;
+				attackWindup = ATTACK_WINDUP;
+			}
+		}
+		// While preparing/attacking or stunned, stop moving
+		if (preparingAttack || attackTimer > 0f || stunTimer > 0f) {
 			if (body != null) body.setLinearVelocity(0f, body.getLinearVelocity().y);
 		}
 		// Commit the strike when windup completes (even if player moved)
@@ -120,7 +133,7 @@ public class EnemyBaldPirate {
 		EnemyAnimationManager.State anim;
 		if (dead) {
 			anim = EnemyAnimationManager.State.DEAD;
-		} else if (hitTimer > 0f) {
+		} else if (hitTimer > 0f || hitByExplosion) {
 			anim = EnemyAnimationManager.State.HIT;
 		} else if (attackTimer > 0f) {
 			anim = EnemyAnimationManager.State.ATTACK;
@@ -216,7 +229,7 @@ public class EnemyBaldPirate {
 
 	// New: prioritize bombs over chasing player; will start windup if a bomb is nearby
 	public void prioritizeBombs(java.util.List<Bomb> bombs) {
-		if (bombs == null || bombs.isEmpty()) return;
+		if (bombs == null || bombs.isEmpty() || stunTimer > 0f) return;
 		float botCenterX = position.x + bounds.width * 0.5f;
 		float botCenterY = position.y + bounds.height * 0.5f;
 		Bomb nearest = null;
@@ -308,6 +321,13 @@ public class EnemyBaldPirate {
 
 	public int getMaxHealth() {
 		return maxHealth;
+	}
+
+	// Apply stun effect from player explosion skill
+	public void applyStun() {
+		stunTimer = STUN_DURATION;
+		hitByExplosion = true;
+		hitTimer = 0.6f; // Show hit animation briefly
 	}
 
 	private static void initializeHealthBarTextures() {

@@ -43,7 +43,7 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     private Stage uiStage;
     private Skin uiSkin;
     private TextButton btnPause;
-    private com.badlogic.gdx.scenes.scene2d.ui.ImageButton btnJump, btnBomb;
+    private com.badlogic.gdx.scenes.scene2d.ui.ImageButton btnJump, btnBomb, btnExplosionSkill;
     private Joystick joystick;
     private com.badlogic.gdx.scenes.scene2d.ui.ImageButton btnAudioToggle;
     private boolean isPaused = false;
@@ -113,6 +113,7 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         // Create image buttons with custom textures
         btnJump = createImageButton("add/jump.png");
         btnBomb = createImageButton("add/boom.png", true); // Enable cooldown for bomb button
+        btnExplosionSkill = createImageButton("add/stun.png", true); // Enable cooldown for explosion skill
         btnPause = new TextButton("Pause", roundStyle);
 
         // Create audio toggle button
@@ -120,13 +121,19 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
         // Left side now only has joystick (rendered separately)
 
-        // Right cluster (bottom-right)
+        // Right cluster (bottom-right) - 2x2 grid layout
         Table rightTable = new Table();
         rightTable.setFillParent(true);
         rightTable.bottom().right().pad(24);
-        rightTable.add(btnJump).width(mobileBtnSize).height(mobileBtnSize).pad(10);
+
+        // First row: Jump and Bomb buttons
+        rightTable.add(btnJump).width(mobileBtnSize).height(mobileBtnSize).pad(8);
+        rightTable.add(btnBomb).width(mobileBtnSize).height(mobileBtnSize).pad(8);
         rightTable.row();
-        rightTable.add(btnBomb).width(mobileBtnSize).height(mobileBtnSize).pad(10);
+
+        // Second row: Explosion skill button (centered)
+        rightTable.add(btnExplosionSkill).width(mobileBtnSize).height(mobileBtnSize).pad(8).colspan(2);
+
         uiStage.addActor(rightTable);
 
         // Pause button (top-right small)
@@ -158,6 +165,16 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             }
             @Override public void touchUp(InputEvent event, float x, float y, int pointer, int button) {
                 player.releaseTouchBomb();
+            }
+        });
+
+        btnExplosionSkill.addListener(new ClickListener() {
+            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                // Trigger explosion skill if off cooldown
+                if (player != null && player.getExplosionCooldown() <= 0f) {
+                    player.triggerExplosionSkill();
+                }
+                return true;
             }
         });
 
@@ -228,7 +245,8 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
                 if (audioManager != null) {
                     audioManager.stopBackgroundMusic();
                 }
-                ((Main) Gdx.app.getApplicationListener()).setScreen(new GameScreen());
+                // Play again with the same map
+                ((Main) Gdx.app.getApplicationListener()).setScreen(new GameScreen(selectedMapFile));
                 return true;
             }
         });
@@ -282,7 +300,18 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     }
 
     private void initializeGame() {
-        if (tileMap != null) return; // Already initialized
+        // Dispose existing resources if any
+        if (tileMap != null) {
+            tileMap.dispose();
+            tileMap = null;
+        }
+        if (player != null) {
+            player = null;
+        }
+        // Clear enemy lists
+        cucumbers.clear();
+        pirates.clear();
+        whales.clear();
 
         // Create world first (tile map also builds Box2D world for collisions)
         // Use selected map file
@@ -395,6 +424,9 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         // Apply enemy attack damage to player
         if (!isPaused && !isGameOver) applyEnemyAttacks();
 
+        // Apply player explosion skill effects to enemies
+        if (!isPaused && !isGameOver) applyExplosionSkillEffects();
+
         // Check victory condition (all enemies defeated)
         if (!isPaused && !isGameOver && !isVictory) {
             checkVictoryCondition();
@@ -444,6 +476,20 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
                 btnBomb.setDisabled(true);
                 btnBomb.setChecked(false);
                 btnBomb.setColor(0.5f, 0.5f, 0.5f, 1f); // Gray tint when cooldown
+            }
+        }
+
+        // Update explosion skill button state based on cooldown
+        if (btnExplosionSkill != null && player != null) {
+            boolean skillReady = player.getExplosionCooldown() <= 0f;
+            if (skillReady) {
+                btnExplosionSkill.setDisabled(false);
+                btnExplosionSkill.setChecked(true); // Show glow when ready
+                btnExplosionSkill.setColor(1f, 1f, 0.8f, 1f); // Golden tint when ready
+            } else {
+                btnExplosionSkill.setDisabled(true);
+                btnExplosionSkill.setChecked(false);
+                btnExplosionSkill.setColor(0.5f, 0.5f, 0.5f, 1f); // Gray tint when cooldown
             }
         }
 
@@ -554,6 +600,8 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         if (audioManager != null) {
             audioManager.stopBackgroundMusic();
         }
+        // Reset input processor to avoid conflicts
+        Gdx.input.setInputProcessor(null);
     }
 
     private void applyEnemyAttacks() {
@@ -698,6 +746,49 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         }
     }
 
+    private void applyExplosionSkillEffects() {
+        if (player == null || !player.isExploding()) return;
+
+        Vector2 explosionCenter = player.getExplosionCenter();
+        float explosionRadius = player.getExplosionRadius();
+
+        // Apply stun to cucumbers
+        for (EnemyCucumber cucumber : cucumbers) {
+            if (!cucumber.isDead()) {
+                Vector2 enemyPos = cucumber.getPosition();
+                Vector2 enemyCenter = new Vector2(enemyPos.x + cucumber.getBounds().width / 2f, enemyPos.y + cucumber.getBounds().height / 2f);
+                float distance = explosionCenter.dst(enemyCenter);
+                if (distance <= explosionRadius) {
+                    cucumber.applyStun();
+                }
+            }
+        }
+
+        // Apply stun to pirates
+        for (EnemyBaldPirate pirate : pirates) {
+            if (!pirate.isDead()) {
+                Vector2 enemyPos = pirate.getPosition();
+                Vector2 enemyCenter = new Vector2(enemyPos.x + pirate.getBounds().width / 2f, enemyPos.y + pirate.getBounds().height / 2f);
+                float distance = explosionCenter.dst(enemyCenter);
+                if (distance <= explosionRadius) {
+                    pirate.applyStun();
+                }
+            }
+        }
+
+        // Apply stun to whales
+        for (EnemyWhale whale : whales) {
+            if (!whale.isDead()) {
+                Vector2 enemyPos = whale.getPosition();
+                Vector2 enemyCenter = new Vector2(enemyPos.x + whale.getBounds().width / 2f, enemyPos.y + whale.getBounds().height / 2f);
+                float distance = explosionCenter.dst(enemyCenter);
+                if (distance <= explosionRadius) {
+                    whale.applyStun();
+                }
+            }
+        }
+    }
+
     private com.badlogic.gdx.scenes.scene2d.ui.ImageButton createImageButton(String texturePath) {
         return createImageButton(texturePath, false);
     }
@@ -790,8 +881,17 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
     private Drawable createCooldownDrawable(Texture originalTexture) {
         try {
-            // Load the cooldown texture instead of creating a gray overlay
-            Texture cooldownTexture = new Texture(Gdx.files.internal("add/boom_cooldown.png"));
+            // Determine which cooldown texture to use based on the original texture path
+            String cooldownPath;
+            if (originalTexture.toString().contains("boom.png")) {
+                cooldownPath = "add/boom_cooldown.png";
+            } else if (originalTexture.toString().contains("stun.png")) {
+                cooldownPath = "add/stun_cooldown.png";
+            } else {
+                // Fallback to boom cooldown for unknown textures
+                cooldownPath = "add/boom_cooldown.png";
+            }
+            Texture cooldownTexture = new Texture(Gdx.files.internal(cooldownPath));
             uiDisposables.add(cooldownTexture); // Track for disposal
 
             // Return the cooldown texture as drawable

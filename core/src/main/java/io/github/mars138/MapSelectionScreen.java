@@ -72,6 +72,8 @@ public class MapSelectionScreen implements Screen {
     @Override
     public void show() {
         // Called when this screen becomes the current screen
+        // Set input processor for this screen
+        Gdx.input.setInputProcessor(null);
     }
 
     @Override

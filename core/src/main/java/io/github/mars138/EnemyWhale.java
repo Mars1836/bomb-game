@@ -18,8 +18,8 @@ public class EnemyWhale {
 
     private boolean facingRight = true;
     private float speed = 90f;
-    private int health = 120;
-    private int maxHealth = 120;
+    private int health = 60;
+    private int maxHealth = 60;
     private boolean dead = false;
 
     // Health bar rendering
@@ -28,6 +28,10 @@ public class EnemyWhale {
     private static boolean healthBarTexturesInitialized = false;
     private java.util.Set<Bomb> damagedBy = new java.util.HashSet<>();
     private float hitTimer = 0f;
+	// Stun effect from player explosion skill
+	private float stunTimer = 0f;
+	private static final float STUN_DURATION = 1f; // 1 second stun
+    private boolean hitByExplosion = false; // Track if hit by explosion skill
 
     // Simple attack state (mirrors EnemyCucumber)
     private float attackTimer = 0f;
@@ -74,33 +78,45 @@ public class EnemyWhale {
         else { attackElapsed = 0f; dealtThisAttack = false; }
         if (attackWindup > 0f) attackWindup -= delta;
 
-        facingRight = ai.update(delta, tileMap, position, bounds, body, facingRight, speed);
+        // Count down stun timer
+        if (stunTimer > 0f) stunTimer = Math.max(0f, stunTimer - delta);
 
-        // Start attack flow like cucumber
-        Vector2 pc = new Vector2(playerPos.x + 32f, playerPos.y + 32f);
-        tryStartAttack(pc);
+        // During stun, skip AI-driven movement
+        if (stunTimer <= 0f) {
+            facingRight = ai.update(delta, tileMap, position, bounds, body, facingRight, speed);
+        }
 
-        // Swallow nearby stationary bombs (priority over chasing), similar to pirate kick
+        // Start attack flow like cucumber - but not when stunned
+        if (stunTimer <= 0f) {
+            Vector2 pc = new Vector2(playerPos.x + 32f, playerPos.y + 32f);
+            tryStartAttack(pc);
+        }
+
+        // Swallow nearby stationary bombs (priority over chasing), similar to pirate kick - but not when stunned
         if (swallowTimer > 0f) {
             swallowTimer -= delta;
         }
         if (swallowCooldown > 0f) {
             swallowCooldown -= delta;
         }
-        if (swallowTimer <= 0f && swallowCooldown <= 0f) {
+        if (swallowTimer <= 0f && swallowCooldown <= 0f && stunTimer <= 0f) {
             java.util.List<Bomb> bombs = (tileMap != null && tileMap.getBox2DWorld() != null && playerPos != null) ? null : null; // placeholder; GameScreen will call swallow helper
         }
 
-        // Stop while preparing/attacking
-        if (preparingAttack || attackTimer > 0f) {
+        // Stop while preparing/attacking or stunned
+        if (preparingAttack || attackTimer > 0f || stunTimer > 0f) {
             if (body != null) body.setLinearVelocity(0f, body.getLinearVelocity().y);
         }
-        if (hitTimer > 0f) hitTimer -= delta;
+        if (hitTimer > 0f) {
+            hitTimer -= delta;
+        } else {
+            hitByExplosion = false; // Reset explosion hit flag when hit timer ends
+        }
 
         // Anim state
         EnemyAnimationManager.State anim;
         if (dead) anim = EnemyAnimationManager.State.DEAD;
-        else if (hitTimer > 0f) anim = EnemyAnimationManager.State.HIT;
+        else if (hitTimer > 0f || hitByExplosion) anim = EnemyAnimationManager.State.HIT;
         else if (swallowTimer > 0f) anim = EnemyAnimationManager.State.SWALLOW;
         else if (attackTimer > 0f) anim = EnemyAnimationManager.State.ATTACK;
         else {
@@ -146,8 +162,9 @@ public class EnemyWhale {
 
     public void applyBombs(java.util.List<Bomb> bombs) {
         if (dead) return;
-        // Try swallow: if bomb is stationary and close, swallow (remove it) and play swallow anim
-        for (Bomb b : bombs) {
+        // Try swallow: if bomb is stationary and close, swallow (remove it) and play swallow anim - but not when stunned
+        if (stunTimer <= 0f) {
+            for (Bomb b : bombs) {
             Vector2 bp = b.getPosition();
             float bx = bp.x + 24f;
             float by = bp.y + 24f;
@@ -171,6 +188,7 @@ public class EnemyWhale {
                 } catch (Exception ignored) {}
                 break;
             }
+        }
         }
         boolean tookExplosionDamageThisFrame = false;
         for (Bomb b : bombs) {
@@ -233,6 +251,13 @@ public class EnemyWhale {
     public boolean isDead() { return dead; }
 
     public int getMaxHealth() { return maxHealth; }
+
+    // Apply stun effect from player explosion skill
+    public void applyStun() {
+        stunTimer = STUN_DURATION;
+        hitByExplosion = true;
+        hitTimer = 0.6f; // Show hit animation briefly
+    }
 
     private static void initializeHealthBarTextures() {
         if (healthBarTexturesInitialized) return;

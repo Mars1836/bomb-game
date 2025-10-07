@@ -14,6 +14,7 @@ public class AudioManager implements Disposable {
     // Audio files
     private Music backgroundMusic;
     private Sound boomSound;
+    private Sound stunSound;
 
     // Audio settings
     private float musicVolume = 0.7f;
@@ -35,12 +36,15 @@ public class AudioManager implements Disposable {
     private void loadAudio() {
         try {
             // Load background music
-            backgroundMusic = Gdx.audio.newMusic(Gdx.files.internal("audio/background.mp3"));
+            backgroundMusic = Gdx.audio.newMusic(Gdx.files.internal("audio/background2.mp3"));
             backgroundMusic.setLooping(true);
             backgroundMusic.setVolume(musicVolume);
 
             // Load boom sound effect
             boomSound = Gdx.audio.newSound(Gdx.files.internal("audio/boom.wav"));
+
+            // Load stun sound effect
+            stunSound = Gdx.audio.newSound(Gdx.files.internal("audio/stun.mp3"));
 
             Gdx.app.log("AudioManager", "Audio files loaded successfully");
         } catch (Exception e) {
@@ -93,6 +97,16 @@ public class AudioManager implements Disposable {
         if (boomSound != null && soundEnabled) {
             boomSound.play(soundVolume);
             Gdx.app.log("AudioManager", "Boom sound played");
+        }
+    }
+
+    /**
+     * Play stun sound effect
+     */
+    public void playStunSound() {
+        if (stunSound != null && soundEnabled) {
+            stunSound.play(soundVolume);
+            Gdx.app.log("AudioManager", "Stun sound played");
         }
     }
 
@@ -169,6 +183,10 @@ public class AudioManager implements Disposable {
         if (boomSound != null) {
             boomSound.dispose();
             boomSound = null;
+        }
+        if (stunSound != null) {
+            stunSound.dispose();
+            stunSound = null;
         }
         Gdx.app.log("AudioManager", "Audio resources disposed");
     }

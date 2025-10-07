@@ -20,8 +20,8 @@ public class EnemyCucumber {
 
 	private boolean facingRight = true;
 	private float speed = 180f; // increased by 1.5x
-	private int health = 100;
-	private int maxHealth = 100;
+	private int health = 50;
+	private int maxHealth = 50;
 	private boolean dead = false;
 
 	// Health bar rendering
@@ -32,6 +32,10 @@ public class EnemyCucumber {
 	private float hitTimer = 0f;
 	// Prevent AI from overriding physics impulse during knockback
 	private float knockbackLockSeconds = 0f;
+	// Stun effect from player explosion skill
+	private float stunTimer = 0f;
+	private static final float STUN_DURATION = 1f; // 1 second stun
+	private boolean hitByExplosion = false; // Track if hit by explosion skill
 	// Simple attack state
 	private float attackTimer = 0f;
 	private float attackCooldown = 0f;
@@ -74,6 +78,9 @@ public class EnemyCucumber {
 		// Count down knockback lock
 		if (knockbackLockSeconds > 0f) knockbackLockSeconds = Math.max(0f, knockbackLockSeconds - delta);
 
+		// Count down stun timer
+		if (stunTimer > 0f) stunTimer = Math.max(0f, stunTimer - delta);
+
 		// Count down bomb blow timer and cooldown
 		if (bombBlowTimer > 0f) bombBlowTimer = Math.max(0f, bombBlowTimer - delta);
 		if (bombBlowCooldown > 0f) bombBlowCooldown = Math.max(0f, bombBlowCooldown - delta);
@@ -96,11 +103,13 @@ public class EnemyCucumber {
 		if (attackWindup > 0f) attackWindup -= delta;
 
 
-		// Check for bomb blowing behavior (PRIORITY over attacking player)
-		checkBombBlowing(bombs);
+		// Check for bomb blowing behavior (PRIORITY over attacking player) - but not when stunned
+		if (stunTimer <= 0f) {
+			checkBombBlowing(bombs);
+		}
 
-		// During knockback or bomb blowing, skip AI-driven movement
-		if (knockbackLockSeconds <= 0f && bombBlowTimer <= 0f) {
+		// During knockback, stun, or bomb blowing, skip AI-driven movement
+		if (knockbackLockSeconds <= 0f && stunTimer <= 0f && bombBlowTimer <= 0f) {
 			// If we have a target bomb, move towards it instead of player
 			if (targetBomb != null) {
 				facingRight = moveTowardsBomb(delta, targetBomb);
@@ -109,22 +118,26 @@ public class EnemyCucumber {
 			}
 		}
 
-		// Only try to attack player if not blowing a bomb
-		if (bombBlowTimer <= 0f) {
+		// Only try to attack player if not blowing a bomb and not stunned
+		if (bombBlowTimer <= 0f && stunTimer <= 0f) {
 			Vector2 pc = new Vector2(playerPos.x + 32f, playerPos.y + 32f);
 			tryStartAttack(pc);
 		}
-		// Hard-stop movement while in windup/attack or blowing bomb
-		if (preparingAttack || attackTimer > 0f || bombBlowTimer > 0f) {
+		// Hard-stop movement while in windup/attack, stun, or blowing bomb
+		if (preparingAttack || attackTimer > 0f || stunTimer > 0f || bombBlowTimer > 0f) {
 			if (body != null) body.setLinearVelocity(0f, body.getLinearVelocity().y);
 		}
-		if (hitTimer > 0f) hitTimer -= delta;
+		if (hitTimer > 0f) {
+			hitTimer -= delta;
+		} else {
+			hitByExplosion = false; // Reset explosion hit flag when hit timer ends
+		}
 
 		// Determine animation state
 		EnemyAnimationManager.State anim;
 		if (dead) {
 			anim = EnemyAnimationManager.State.DEAD;
-		} else if (hitTimer > 0f) {
+		} else if (hitTimer > 0f || hitByExplosion) {
 			anim = EnemyAnimationManager.State.HIT;
 		} else if (bombBlowTimer > 0f) {
 			anim = EnemyAnimationManager.State.BLOW; // Use BLOW animation for blowing
@@ -272,6 +285,13 @@ public class EnemyCucumber {
 
 	public int getMaxHealth() {
 		return maxHealth;
+	}
+
+	// Apply stun effect from player explosion skill
+	public void applyStun() {
+		stunTimer = STUN_DURATION;
+		hitByExplosion = true;
+		hitTimer = 0.6f; // Show hit animation briefly
 	}
 
 	private static void initializeHealthBarTextures() {

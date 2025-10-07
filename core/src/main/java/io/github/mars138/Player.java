@@ -16,7 +16,7 @@ public class Player {
 	private Vector2 position;
 	private Vector2 velocity;
 	private float speed = 300f;
-	private float jumpForce = 300f;
+	private float jumpForce = 220f;
 	private boolean isOnGround = false;
 
 	private Rectangle bounds;
@@ -69,6 +69,15 @@ public class Player {
 	private static final float CHARGE_BAR_WIDTH = 96f;
 	private static final float CHARGE_BAR_HEIGHT = 22f;
 	private static final float CHARGE_BAR_OFFSET_Y = 72f;
+
+	// Explosion skill system (Q key)
+	private float explosionCooldown = 0f;
+	private static final float EXPLOSION_COOLDOWN_TIME = 3f; // 3 second cooldown
+	private boolean isExploding = false;
+	private float explosionTimer = 0f;
+	private static final float EXPLOSION_DURATION = 0.3f; // explosion effect duration (faster)
+	private static final float EXPLOSION_RADIUS = 250f; // radius of explosion effect (increased)
+	private Vector2 explosionCenter = new Vector2(); // Fixed explosion center position
 
 	// Health bar rendering
 	private static Texture healthBarBackground;
@@ -128,6 +137,12 @@ public class Player {
 			uiBombWasCharging = false;
 		}
 		if (Gdx.input.isKeyJustPressed(Input.Keys.W) || Gdx.input.isKeyJustPressed(Input.Keys.UP) || touchJumpPressed) jumpPressed = true;
+
+		// Explosion skill (Q key)
+		if (Gdx.input.isKeyJustPressed(Input.Keys.Q) && explosionCooldown <= 0f) {
+			triggerExplosionSkill();
+		}
+
 		// Reset one-shot touch presses
 		touchJumpPressed = false;
 	}
@@ -216,6 +231,19 @@ public class Player {
 
 	private void updateBombs(float deltaTime) {
 		if (bombCooldown > 0) bombCooldown -= deltaTime;
+
+		// Update explosion skill cooldown
+		if (explosionCooldown > 0) explosionCooldown -= deltaTime;
+
+		// Update explosion effect
+		if (isExploding) {
+			explosionTimer += deltaTime;
+			if (explosionTimer >= EXPLOSION_DURATION) {
+				isExploding = false;
+				explosionTimer = 0f;
+			}
+		}
+
 		// Update charging progress
 		if (isChargingBomb) {
 			bombCharge01 += deltaTime / BOMB_CHARGE_TIME;
@@ -320,6 +348,12 @@ public class Player {
 			float barY = position.y + CHARGE_BAR_OFFSET_Y;
 			batch.draw(bar, barX, barY, CHARGE_BAR_WIDTH, CHARGE_BAR_HEIGHT);
 		}
+
+		// Draw explosion effect
+		if (isExploding) {
+			drawExplosionEffect(batch);
+		}
+
 		for (Bomb bomb : bombs) bomb.render(batch);
 	}
 
@@ -349,6 +383,38 @@ public class Player {
 		bombs.add(bomb);
 		bombCooldown = BOMB_COOLDOWN_TIME;
 		bombCharge01 = 0f;
+	}
+
+	public void triggerExplosionSkill() {
+		if (explosionCooldown > 0f) return;
+
+		isExploding = true;
+		explosionTimer = 0f;
+		explosionCooldown = EXPLOSION_COOLDOWN_TIME;
+
+		// Play stun sound effect
+		AudioManager audioManager = AudioManager.getInstance();
+		if (audioManager != null) {
+			audioManager.playStunSound();
+		}
+
+		// Save fixed explosion center position (doesn't move with player)
+		// Use physics body position if available, otherwise use player position
+		if (tileMap != null && tileMap.getBox2DWorld() != null) {
+			Vector2 physicsPos = tileMap.getBox2DWorld().getPlayerPosition();
+			explosionCenter.set(physicsPos.x, physicsPos.y);
+		} else {
+			float playerCenterX = position.x + bounds.width / 2f;
+			float playerCenterY = position.y + bounds.height / 2f;
+			explosionCenter.set(playerCenterX, playerCenterY);
+		}
+
+		// Debug: Print explosion triggered
+		com.badlogic.gdx.Gdx.app.log("ExplosionSkill", "Player position: " + position.x + ", " + position.y);
+		com.badlogic.gdx.Gdx.app.log("ExplosionSkill", "Explosion triggered at: " + explosionCenter.x + ", " + explosionCenter.y);
+
+		// Apply stun effect to nearby enemies (this will be handled by GameScreen)
+		// We'll add a method to get explosion data for GameScreen to use
 	}
 
 	private void ensureChargeBarFramesLoaded() {
@@ -449,6 +515,43 @@ public class Player {
 		this.joystickMoveLeft = left;
 		this.joystickMoveRight = right;
 	}
+
+	// Explosion skill getters
+	public boolean isExploding() { return isExploding; }
+	public float getExplosionCooldown() { return explosionCooldown; }
+	public float getExplosionRadius() { return EXPLOSION_RADIUS; }
+	public Vector2 getExplosionCenter() {
+		return new Vector2(explosionCenter);
+	}
+
+    private void drawExplosionEffect(SpriteBatch batch) {
+        float progress = explosionTimer / EXPLOSION_DURATION; // 0..1
+        float alpha = 1f - progress;
+        float radius = Math.max(8f, EXPLOSION_RADIUS * progress);
+
+        // Lazy-load explosion sprite (skill2.png)
+        if (explosionSprite == null) {
+            try {
+                explosionSprite = new Texture(Gdx.files.internal("add/skill2.png"));
+            } catch (Exception e) {
+                // Fallback: draw nothing if missing
+                return;
+            }
+        }
+
+        // Compute draw rect centered at explosionCenter
+        float drawSize = radius * 2f;
+        float drawX = explosionCenter.x - radius;
+        float drawY = explosionCenter.y - radius;
+
+        // Apply alpha tint (white)
+        batch.setColor(1f, 1f, 1f, alpha);
+        batch.draw(explosionSprite, drawX, drawY, drawSize, drawSize);
+        batch.setColor(1f, 1f, 1f, 1f);
+    }
+
+    // Cached explosion texture
+    private static Texture explosionSprite = null;
 
 	public enum PlayerState { IDLE, RUN, JUMP, FALL, HIT, DEAD, DISAPPEARED, DOOR_IN, DOOR_OUT }
 }
