@@ -1,8 +1,6 @@
 package io.github.mars138;
 
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.maps.tiled.TiledMap;
@@ -16,7 +14,6 @@ public class TileMap implements Disposable {
 	private int MAP_WIDTH = 30; // TMX map is 30x20
 	private int MAP_HEIGHT = 20;
 
-	private TextureRegion[] tileTextures;
 	private int[][] mapData;
 	private Box2DWorld box2DWorld;
 
@@ -24,13 +21,23 @@ public class TileMap implements Disposable {
 	private TiledMap tiledMap;
 	private OrthogonalTiledMapRenderer mapRenderer;
 	private boolean useTmxMap = false;
+	private int backgroundLayerIndex = -1;
+	private int foregroundLayerIndex = -1; // main collision/tiles layer
+
+
+	private Float playerSpawnX = null; // in pixels (center)
+	private Float playerSpawnY = null;
+	private Float enemyCucumberSpawnX = null;
+	private Float enemyCucumberSpawnY = null;
+	private Float enemyBaldPirateSpawnX = null;
+	private Float enemyBaldPirateSpawnY = null;
+	private java.util.List<com.badlogic.gdx.math.Vector2> enemyCucumberSpawns = new java.util.ArrayList<>();
+	private java.util.List<com.badlogic.gdx.math.Vector2> enemyBaldPirateSpawns = new java.util.ArrayList<>();
+	private java.util.List<com.badlogic.gdx.math.Vector2> enemyWhaleSpawns = new java.util.ArrayList<>();
 
 	public TileMap() {
-		loadTileTextures();
-		createMap();
 		box2DWorld = new Box2DWorld();
 		box2DWorld.createTileBodies(mapData, TILE_SIZE);
-		box2DWorld.createDecorativeObjects(this);
 	}
 
 	public TileMap(String tmxFilePath) {
@@ -38,62 +45,6 @@ public class TileMap implements Disposable {
 		loadTmxMap(tmxFilePath);
 		box2DWorld = new Box2DWorld();
 		box2DWorld.createTileBodies(mapData, TILE_SIZE);
-		box2DWorld.createDecorativeObjects(this);
-	}
-
-	private void loadTileTextures() {
-		tileTextures = new TextureRegion[2];
-		String path4 = "Pirate Bomb/Sprites/8-Tile-Sets/Variations/4.png";
-		String path5 = "Pirate Bomb/Sprites/8-Tile-Sets/Variations/5.png";
-		try {
-			Texture texture4 = new Texture(Gdx.files.internal(path4));
-			Texture texture5 = new Texture(Gdx.files.internal(path5));
-			texture4.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-			texture5.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-			tileTextures[0] = new TextureRegion(texture4);
-			tileTextures[1] = new TextureRegion(texture5);
-		} catch (Exception e) {
-			createFallbackTextures();
-		}
-	}
-
-	private void createFallbackTextures() {
-		for (int i = 0; i < 2; i++) {
-			Pixmap pixmap = new Pixmap(64, 64, Pixmap.Format.RGBA8888);
-			pixmap.setColor(0.5f, 0.3f, 0.2f, 1f);
-			pixmap.fill();
-			Texture fallbackTexture = new Texture(pixmap);
-			pixmap.dispose();
-			tileTextures[i] = new TextureRegion(fallbackTexture);
-		}
-	}
-
-	private void createMap() {
-		int[][] map = {
-			{1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
-			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-			{1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-			{1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1},
-			{1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,1},
-			{1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1}
-		};
-		mapData = new int[map.length][map[0].length];
-		for (int y = 0; y < map.length; y++) {
-			for (int x = 0; x < map[y].length; x++) {
-				mapData[y][x] = map[y][x];
-			}
-		}
-		MAP_HEIGHT = map.length;
-		MAP_WIDTH = map[0].length;
 	}
 
 	private void loadTmxMap(String tmxFilePath) {
@@ -116,58 +67,68 @@ public class TileMap implements Disposable {
 				TILE_SIZE = 16;
 			}
 			mapRenderer = new OrthogonalTiledMapRenderer(tiledMap, scale);
-			System.out.println("Map scaled: " + originalTileSize + "px -> " + TILE_SIZE + "px (scale: " + scale + ")");
+			// map scaled
 
-			// Check for layer offset and warn
-			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
-			if (layer != null) {
-				float offsetX = layer.getOffsetX();
-				float offsetY = layer.getOffsetY();
-				if (offsetX != 0 || offsetY != 0) {
-					System.out.println("WARNING: Map layer has offset (" + offsetX + ", " + offsetY + ") - this may cause coordinate issues!");
+			// Cache layer indices for rendering order
+			backgroundLayerIndex = tiledMap.getLayers().getIndex("background");
+			foregroundLayerIndex = tiledMap.getLayers().getIndex("Tile Layer 1");
+
+			// Reset offsets for all tile layers to (0,0) to align physics and spawns
+			for (com.badlogic.gdx.maps.MapLayer mapLayer : tiledMap.getLayers()) {
+				if (mapLayer instanceof TiledMapTileLayer) {
+					TiledMapTileLayer tl = (TiledMapTileLayer) mapLayer;
+					if (tl.getOffsetX() != 0 || tl.getOffsetY() != 0) {
+						tl.setOffsetX(0);
+						tl.setOffsetY(0);
+					}
 				}
 			}
 
 			// Convert TMX data to our internal format for collision detection
 			convertTmxToMapData();
+			// Detect player spawn from a special tile (player tileset) and clear it from the map render
+			findAndClearPlayerSpawn();
+			// Detect enemy spawns and clear them from the map render
+			findAndClearEnemySpawns();
+			// Detect whale spawns from object layers if present
+			findWhaleObjectSpawns();
+
 
 		} catch (Exception e) {
-			System.err.println("Failed to load TMX map: " + tmxFilePath);
-			e.printStackTrace();
-			// Fall back to hardcoded map
-			useTmxMap = false;
-			loadTileTextures();
-			createMap();
+			throw e;
 		}
 	}
 
 	private void convertTmxToMapData() {
-		System.out.println("=== Converting TMX to mapData ===");
+		// converting TMX to mapData
 		mapData = new int[MAP_HEIGHT][MAP_WIDTH];
 
-		// Get the first layer (assuming it's the collision layer)
-		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+		// Use the named collision layer (foreground) instead of assuming index 0
+		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
 
 		if (layer != null) {
 			for (int y = 0; y < MAP_HEIGHT; y++) {
 				for (int x = 0; x < MAP_WIDTH; x++) {
 					TiledMapTileLayer.Cell cell = layer.getCell(x, y);
 					if (cell != null && cell.getTile() != null) {
-												// Convert TMX tile IDs to our collision system for map2.tmx
+											// Convert TMX tile IDs to our collision system for map2.tmx
 						int tileId = cell.getTile().getId();
 
-																		// Collision logic for map3.tmx:
+														// Collision logic for map3.tmx:
 						boolean isSolid = false;
 
-						// Collision logic based on actual map3.tmx structure
+						// Collision logic based on actual map structure
 						if (tileId >= 10 && tileId <= 42) {
 							// "set" tileset tiles (ID 10-42) - solid platforms
 							isSolid = true;
-							System.out.println("Found solid SET tile at (" + x + "," + y + ") with ID: " + tileId);
-						} else if (tileId >= 43 && tileId <= 46) {
-							// carpet tiles (ID 43-46) - solid platforms
+							// solid set tile
+					} else if (tileId >= 43 && tileId <= 46) {
+						// carpet tiles (ID 43-46) - now solid collision
+						isSolid = true;
+						// carpet tiles are now treated as solid tiles
+						} else if (tileId >= 50 && tileId <= 85) {
+							// tile1..tile9 variations (IDs 50-85) - treat as solid bricks
 							isSolid = true;
-							System.out.println("Found solid CARPET tile at (" + x + "," + y + ") with ID: " + tileId);
 						}
 						// Non-solid decorative objects (ID 1-9): tile-up, barrel, bottles, chair, skull, table, windows
 						// All other tiles are non-solid (can walk through):
@@ -190,40 +151,162 @@ public class TileMap implements Disposable {
 				if (mapData[y][x] == 1) totalSolid++;
 			}
 		}
-		System.out.println("=== TMX conversion complete: " + totalSolid + " solid tiles converted ===");
+		// tmX conversion complete
 	}
 
-	public void render(SpriteBatch batch) {
-		if (useTmxMap && mapRenderer != null) {
-			// End current batch to let TMX renderer handle its own rendering
-			batch.end();
-
-			// Reset layer offset to 0 to align with collision
-			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
-			if (layer != null) {
-				layer.setOffsetX(0);
-				layer.setOffsetY(0);
-			}
-
-			mapRenderer.render();
-			batch.begin();
-		} else {
-			// Fallback to manual tile rendering
-			for (int y = 0; y < MAP_HEIGHT; y++) {
-				for (int x = 0; x < MAP_WIDTH; x++) {
-					int tileType = mapData[y][x];
-					if (tileType == 1) {
-						TextureRegion tileTexture = tileTextures[0];
-						if (tileTexture != null) {
-							float drawX = x * TILE_SIZE;
-							float drawY = (MAP_HEIGHT - 1 - y) * TILE_SIZE;
-							batch.draw(tileTexture, drawX, drawY, TILE_SIZE, TILE_SIZE);
-						}
-					}
+	private void findAndClearPlayerSpawn() {
+		if (tiledMap == null) return;
+		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
+		if (layer == null) return;
+		float offsetX = layer.getOffsetX();
+		float offsetY = layer.getOffsetY();
+		for (int y = 0; y < MAP_HEIGHT; y++) {
+			for (int x = 0; x < MAP_WIDTH; x++) {
+				TiledMapTileLayer.Cell cell = layer.getCell(x, y);
+				if (cell == null || cell.getTile() == null) continue;
+				int tileId = cell.getTile().getId();
+				// Player tileset starts at firstgid=47, so tile ID 47 = player spawn
+				if (tileId == 47) {
+					// Convert tile coordinates to pixel coordinates (align with TMX renderer)
+					float pixelCenterX = x * TILE_SIZE + TILE_SIZE / 2f + offsetX;
+					float pixelCenterY = y * TILE_SIZE + TILE_SIZE / 2f + offsetY;
+					playerSpawnX = pixelCenterX;
+					playerSpawnY = pixelCenterY;
+					cell.setTile(null);
+					// player spawn
+					return;
 				}
 			}
 		}
 	}
+
+	private void findAndClearEnemySpawns() {
+		if (tiledMap == null) return;
+		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
+		if (layer == null) return;
+		float offsetX = layer.getOffsetX();
+		float offsetY = layer.getOffsetY();
+		for (int y = 0; y < MAP_HEIGHT; y++) {
+			for (int x = 0; x < MAP_WIDTH; x++) {
+				TiledMapTileLayer.Cell cell = layer.getCell(x, y);
+				if (cell == null || cell.getTile() == null) continue;
+				int tileId = cell.getTile().getId();
+				// EnemyCucumber tileset starts at firstgid=49, so tile ID 49 = enemy cucumber spawn
+				if (tileId == 49) {
+					float pixelCenterX = x * TILE_SIZE + TILE_SIZE / 2f + offsetX;
+					float pixelCenterY = y * TILE_SIZE + TILE_SIZE / 2f + offsetY;
+					enemyCucumberSpawnX = pixelCenterX;
+					enemyCucumberSpawnY = pixelCenterY;
+					enemyCucumberSpawns.add(new com.badlogic.gdx.math.Vector2(pixelCenterX, pixelCenterY));
+					cell.setTile(null);
+					// enemy cucumber spawn
+				}
+				// EnemyBaldPirate tileset starts at firstgid=48, so tile ID 48 = enemy bald pirate spawn
+				else if (tileId == 48) {
+					float pixelCenterX = x * TILE_SIZE + TILE_SIZE / 2f + offsetX;
+					float pixelCenterY = y * TILE_SIZE + TILE_SIZE / 2f + offsetY;
+					enemyBaldPirateSpawnX = pixelCenterX;
+					enemyBaldPirateSpawnY = pixelCenterY;
+					enemyBaldPirateSpawns.add(new com.badlogic.gdx.math.Vector2(pixelCenterX, pixelCenterY));
+					cell.setTile(null);
+					// enemy bald pirate spawn
+				}
+				// EnemyWhale tileset starts at firstgid=86 (see TMX). Use tile ID 86 as whale spawn
+				else if (tileId == 86) {
+					float pixelCenterX = x * TILE_SIZE + TILE_SIZE / 2f + offsetX;
+					float pixelCenterY = y * TILE_SIZE + TILE_SIZE / 2f + offsetY;
+					enemyWhaleSpawns.add(new com.badlogic.gdx.math.Vector2(pixelCenterX, pixelCenterY));
+					cell.setTile(null);
+					// enemy whale spawn
+				}
+			}
+		}
+	}
+
+	// Look for object layers that define whale spawn positions
+	private void findWhaleObjectSpawns() {
+		if (tiledMap == null) return;
+		for (com.badlogic.gdx.maps.MapLayer layer : tiledMap.getLayers()) {
+			String name = layer.getName() != null ? layer.getName().toLowerCase() : "";
+			if (!(name.contains("whale"))) continue;
+			if (layer.getObjects() == null) continue;
+			for (com.badlogic.gdx.maps.MapObject obj : layer.getObjects()) {
+				if (obj instanceof com.badlogic.gdx.maps.objects.RectangleMapObject) {
+					com.badlogic.gdx.maps.objects.RectangleMapObject r = (com.badlogic.gdx.maps.objects.RectangleMapObject) obj;
+					com.badlogic.gdx.math.Rectangle rect = r.getRectangle();
+					float cx = rect.x + rect.width / 2f;
+					float cy = rect.y + rect.height / 2f;
+					enemyWhaleSpawns.add(new com.badlogic.gdx.math.Vector2(cx, cy));
+				}
+			}
+		}
+	}
+
+	public void render(SpriteBatch batch) {
+		if (useTmxMap && mapRenderer != null) {
+			// Keep existing method as background-only for use before entity rendering
+			renderBackground(batch);
+		}
+	}
+
+	public boolean isValidSpawnPosition(float x, float y) {
+		if (!useTmxMap || tiledMap == null) return true; // Default to valid if no map
+
+		TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
+		if (layer == null) return true;
+
+		// Convert pixel coordinates to tile coordinates
+		int tileX = (int) (x / TILE_SIZE);
+		int tileY = (int) (y / TILE_SIZE);
+
+		// Check bounds
+		if (tileX < 0 || tileX >= MAP_WIDTH || tileY < 0 || tileY >= MAP_HEIGHT) {
+			return false;
+		}
+
+		// Check if tile is solid
+		TiledMapTileLayer.Cell cell = layer.getCell(tileX, tileY);
+		if (cell == null || cell.getTile() == null) {
+			return true; // Empty tile is valid
+		}
+
+		int tileId = cell.getTile().getId();
+		// Check if it's a solid tile
+		boolean isSolid = (tileId >= 1 && tileId <= 50);
+
+
+		return !isSolid;
+	}
+
+	public void renderBackground(SpriteBatch batch) {
+		if (!useTmxMap || mapRenderer == null) return;
+		batch.end();
+		for (com.badlogic.gdx.maps.MapLayer mapLayer : tiledMap.getLayers()) {
+			if (mapLayer instanceof TiledMapTileLayer) {
+				TiledMapTileLayer tl = (TiledMapTileLayer) mapLayer;
+				tl.setOffsetX(0);
+				tl.setOffsetY(0);
+			}
+		}
+		if (backgroundLayerIndex >= 0) {
+			mapRenderer.render(new int[]{ backgroundLayerIndex });
+		} else {
+			// Fallback: render all layers before entities
+			mapRenderer.render();
+		}
+		batch.begin();
+	}
+
+	public void renderForeground(SpriteBatch batch) {
+		if (!useTmxMap || mapRenderer == null) return;
+		batch.end();
+		if (foregroundLayerIndex >= 0) {
+			mapRenderer.render(new int[]{ foregroundLayerIndex });
+		}
+		batch.begin();
+	}
+
+
 
 	public void setView(com.badlogic.gdx.graphics.OrthographicCamera camera) {
 		if (useTmxMap && mapRenderer != null) {
@@ -236,7 +319,7 @@ public class TileMap implements Disposable {
 		if (pixelX < 0 || pixelY < 0) return false;
 
 		if (useTmxMap && tiledMap != null) {
-			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
 			if (layer != null) {
 				// Adjust for layer offset
 				float adjustedX = pixelX - layer.getOffsetX();
@@ -251,14 +334,6 @@ public class TileMap implements Disposable {
 				if (tileX >= 0 && tileX < MAP_WIDTH && tmxY >= 0 && tmxY < MAP_HEIGHT) {
 					return mapData[tmxY][tileX] == 1;
 				}
-			}
-		} else {
-			// Fallback for hardcoded map
-			int tileX = (int)(pixelX / TILE_SIZE);
-			int tileYFromBottom = (int)(pixelY / TILE_SIZE);
-			int mapY = MAP_HEIGHT - 1 - tileYFromBottom;
-			if (tileX >= 0 && tileX < MAP_WIDTH && mapY >= 0 && mapY < MAP_HEIGHT) {
-				return mapData[mapY][tileX] == 1;
 			}
 		}
 		return false;
@@ -275,10 +350,24 @@ public class TileMap implements Disposable {
 	public int getMapHeight() { return MAP_HEIGHT; }
 				public boolean isUsingTmxMap() { return useTmxMap; }
 
+	public boolean hasPlayerSpawn() { return playerSpawnX != null && playerSpawnY != null; }
+	public float getPlayerSpawnCenterX() { return playerSpawnX != null ? playerSpawnX : (Gdx.graphics.getWidth() / 2f); }
+	public float getPlayerSpawnCenterY() { return playerSpawnY != null ? playerSpawnY : 200f; }
+	public boolean hasEnemyCucumberSpawn() { return enemyCucumberSpawnX != null && enemyCucumberSpawnY != null; }
+	public float getEnemyCucumberSpawnCenterX() { return enemyCucumberSpawnX != null ? enemyCucumberSpawnX : 0f; }
+	public float getEnemyCucumberSpawnCenterY() { return enemyCucumberSpawnY != null ? enemyCucumberSpawnY : 0f; }
+	public boolean hasEnemyBaldPirateSpawn() { return enemyBaldPirateSpawnX != null && enemyBaldPirateSpawnY != null; }
+	public float getEnemyBaldPirateSpawnCenterX() { return enemyBaldPirateSpawnX != null ? enemyBaldPirateSpawnX : 0f; }
+	public float getEnemyBaldPirateSpawnCenterY() { return enemyBaldPirateSpawnY != null ? enemyBaldPirateSpawnY : 0f; }
+
+	public java.util.List<com.badlogic.gdx.math.Vector2> getEnemyCucumberSpawns() { return enemyCucumberSpawns; }
+	public java.util.List<com.badlogic.gdx.math.Vector2> getEnemyBaldPirateSpawns() { return enemyBaldPirateSpawns; }
+	public java.util.List<com.badlogic.gdx.math.Vector2> getEnemyWhaleSpawns() { return enemyWhaleSpawns; }
+
 
 	public String getLayerOffset() {
 		if (useTmxMap && tiledMap != null) {
-			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
 			if (layer != null) {
 				return "(" + layer.getOffsetX() + ", " + layer.getOffsetY() + ")";
 			}
@@ -286,12 +375,11 @@ public class TileMap implements Disposable {
 		return "(0, 0)";
 	}
 
-		// Debug method to get tile ID at specific position
 	public int getTileIdAtPixel(float pixelX, float pixelY) {
 		if (pixelX < 0 || pixelY < 0) return 0;
 
 		if (useTmxMap && tiledMap != null) {
-			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get(0);
+			TiledMapTileLayer layer = (TiledMapTileLayer) tiledMap.getLayers().get("Tile Layer 1");
 			if (layer != null) {
 				// Adjust for layer offset
 				float adjustedX = pixelX - layer.getOffsetX();
@@ -310,50 +398,8 @@ public class TileMap implements Disposable {
 					}
 				}
 			}
-		} else {
-			// Fallback for hardcoded map
-			int tileX = (int)(pixelX / TILE_SIZE);
-			int tileYFromBottom = (int)(pixelY / TILE_SIZE);
-			int mapY = MAP_HEIGHT - 1 - tileYFromBottom;
-
-			if (tileX >= 0 && tileX < MAP_WIDTH && mapY >= 0 && mapY < MAP_HEIGHT) {
-				return mapData[mapY][tileX];
-			}
 		}
 		return 0;
-	}
-
-	// Helper method to describe what each tile ID represents (for map3.tmx)
-	private String getTileDescription(int tileId) {
-		switch (tileId) {
-			case 1:
-				return "Tile-up (decorative - can walk through)";
-			case 2:
-				return "Barrier (decorative - can walk through)";
-			case 3:
-				return "Barrel (decorative - can walk through)";
-			case 4:
-				return "Blue Bottle (decorative - can walk through)";
-			case 5:
-				return "Chair (decorative - can walk through)";
-			case 6:
-				return "Green Bottle (decorative - can walk through)";
-			case 7:
-				return "Red Bottle (decorative - can walk through)";
-			case 8:
-				return "Skull (decorative - can walk through)";
-			case 9:
-				return "Table (decorative - can walk through)";
-			case 10:
-				return "Windows (decorative - can walk through)";
-			default:
-				if (tileId >= 11 && tileId <= 42) {
-					return "Set tile " + tileId + " (SOLID - platform)";
-				} else if (tileId >= 43 && tileId <= 46) {
-					return "Carpet tile " + tileId + " (SOLID - platform)";
-				}
-				return "Unknown tile ID: " + tileId;
-		}
 	}
 
 	@Override
@@ -367,13 +413,6 @@ public class TileMap implements Disposable {
 		if (box2DWorld != null) {
 			box2DWorld.dispose();
 		}
-		// Dispose texture regions if they were created
-		if (tileTextures != null && !useTmxMap) {
-			for (TextureRegion region : tileTextures) {
-				if (region != null && region.getTexture() != null) {
-					region.getTexture().dispose();
-				}
-			}
-		}
+
 	}
 }
