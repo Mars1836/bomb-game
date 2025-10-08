@@ -31,6 +31,7 @@ public class MenuScreen implements Screen {
     private Viewport viewport;
     private Rectangle btnBot;
     private Rectangle btnPvp;
+    private Rectangle btnLeaderboard;
     private Rectangle btnExit;
     private Vector3 touchPos;
     private boolean buttonHovered = false;
@@ -63,6 +64,7 @@ public class MenuScreen implements Screen {
         // Create buttons
         btnBot = new Rectangle();
         btnPvp = new Rectangle();
+        btnLeaderboard = new Rectangle();
         btnExit = new Rectangle();
         touchPos = new Vector3();
 
@@ -111,10 +113,12 @@ public class MenuScreen implements Screen {
         float gap = 24f;
         float topY = Gdx.graphics.getHeight() * 0.55f;
         btnBot.set(centerX, topY, buttonWidth, buttonHeight);
-        btnExit.set(centerX, topY - (buttonHeight + gap), buttonWidth, buttonHeight);
+        btnLeaderboard.set(centerX, topY - (buttonHeight + gap), buttonWidth, buttonHeight);
+        btnExit.set(centerX, topY - 2 * (buttonHeight + gap), buttonWidth, buttonHeight);
 
         // Helper to draw a button
         drawButton(batch, btnBot, "START GAME");
+        drawButton(batch, btnLeaderboard, "LEADERBOARD");
         drawButton(batch, btnExit, "THOAT");
 
         // Draw instructions
@@ -138,6 +142,8 @@ public class MenuScreen implements Screen {
             viewport.unproject(touchPos);
             if (btnBot.contains(touchPos.x, touchPos.y)) {
                 ((Main) Gdx.app.getApplicationListener()).setScreen(new MapSelectionScreen());
+            } else if (btnLeaderboard.contains(touchPos.x, touchPos.y)) {
+                ((Main) Gdx.app.getApplicationListener()).setScreen(new LeaderboardScreen());
             } else if (btnExit.contains(touchPos.x, touchPos.y)) {
                 Gdx.app.exit();
             }
@@ -147,8 +153,12 @@ public class MenuScreen implements Screen {
         float mouseX = Gdx.input.getX();
         float mouseY = Gdx.graphics.getHeight() - Gdx.input.getY();
 
-        if (mouseX >= btnBot.x && mouseX <= btnBot.x + btnBot.width &&
-            mouseY >= btnBot.y && mouseY <= btnBot.y + btnBot.height) {
+        if ((mouseX >= btnBot.x && mouseX <= btnBot.x + btnBot.width &&
+             mouseY >= btnBot.y && mouseY <= btnBot.y + btnBot.height) ||
+            (mouseX >= btnLeaderboard.x && mouseX <= btnLeaderboard.x + btnLeaderboard.width &&
+             mouseY >= btnLeaderboard.y && mouseY <= btnLeaderboard.y + btnLeaderboard.height) ||
+            (mouseX >= btnExit.x && mouseX <= btnExit.x + btnExit.width &&
+             mouseY >= btnExit.y && mouseY <= btnExit.y + btnExit.height)) {
             buttonHovered = true;
         } else {
             buttonHovered = false;

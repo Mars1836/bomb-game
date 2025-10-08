@@ -64,6 +64,10 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     // Audio management
     private AudioManager audioManager;
 
+    // Time tracking and leaderboard
+    private TimeManager timeManager;
+    private LeaderboardManager leaderboardManager;
+
     public GameScreen() {
         this("map/map_big_1.tmx"); // Default map
     }
@@ -72,6 +76,9 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         this.selectedMapFile = mapFile;
         // Initialize audio manager
         audioManager = AudioManager.getInstance();
+        // Initialize time tracking and leaderboard
+        timeManager = new TimeManager();
+        leaderboardManager = new LeaderboardManager();
         // Create render tools
         batch = new SpriteBatch();
         font = new BitmapFont();
@@ -267,11 +274,13 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         victoryTable.setVisible(false);
         uiStage.addActor(victoryTable);
 
-        com.badlogic.gdx.scenes.scene2d.ui.TextButton btnNextMap = new com.badlogic.gdx.scenes.scene2d.ui.TextButton("Map Tiep", roundStyle);
-        com.badlogic.gdx.scenes.scene2d.ui.TextButton btnVictoryMenu = new com.badlogic.gdx.scenes.scene2d.ui.TextButton("Ve Menu", roundStyle);
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton btnNextMap = new com.badlogic.gdx.scenes.scene2d.ui.TextButton("Next Map", roundStyle);
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton btnVictoryLeaderboard = new com.badlogic.gdx.scenes.scene2d.ui.TextButton("Leaderboard", roundStyle);
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton btnVictoryMenu = new com.badlogic.gdx.scenes.scene2d.ui.TextButton("Menu", roundStyle);
 
         victoryTable.center();
         victoryTable.add(btnNextMap).width(mobileBtnSize * 1.8f).height(mobileBtnSize * 0.9f).pad(12); victoryTable.row();
+        victoryTable.add(btnVictoryLeaderboard).width(mobileBtnSize * 1.8f).height(mobileBtnSize * 0.9f).pad(12); victoryTable.row();
         victoryTable.add(btnVictoryMenu).width(mobileBtnSize * 1.8f).height(mobileBtnSize * 0.9f).pad(12);
 
         btnNextMap.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
@@ -284,6 +293,17 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
                 return true;
             }
         });
+        btnVictoryLeaderboard.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
+            @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                // Stop background music when going to leaderboard
+                if (audioManager != null) {
+                    audioManager.stopBackgroundMusic();
+                }
+                ((Main) Gdx.app.getApplicationListener()).setScreen(new LeaderboardScreen());
+                return true;
+            }
+        });
+
         btnVictoryMenu.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
             @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
                 // Stop background music when exiting to menu
@@ -362,6 +382,11 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     public void show() {
         // Called when this screen becomes the current screen
         initializeGame();
+        // Start time tracking
+        if (timeManager != null) {
+            timeManager.startLevel(selectedMapFile);
+            System.out.println("TimeManager started for: " + selectedMapFile);
+        }
         // Start background music
         if (audioManager != null) {
             audioManager.playBackgroundMusic();
@@ -389,7 +414,10 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         }
 
         // Update entities' input/AI and internal state
-        if (!isPaused && !isGameOver) {
+        if (!isPaused && !isGameOver && !isVictory) {
+            // Update time manager
+            timeManager.update(delta);
+
             // Update joystick and send input to player
             if (joystick != null) {
                 joystick.update();
@@ -505,6 +533,26 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         // Show victory overlay if victory condition is met
         if (isVictory && victoryTable != null) {
             victoryTable.setVisible(true);
+
+            // Display completion time on victory screen
+            if (timeManager != null && !timeManager.isRunning()) {
+                font.setColor(Color.YELLOW);
+                String timeText = "Completion Time: " + timeManager.getFormattedLevelTime();
+                float timeX = Gdx.graphics.getWidth() / 2f - 120;
+                float timeY = Gdx.graphics.getHeight() / 2f + 100;
+                font.draw(batch, timeText, timeX, timeY);
+                font.setColor(Color.WHITE);
+
+                // Check if it's a new record
+                if (leaderboardManager != null && leaderboardManager.isNewRecord(selectedMapFile, timeManager.getLevelTime())) {
+                    font.setColor(Color.GOLD);
+                    String recordText = "NEW RECORD!";
+                    float recordX = Gdx.graphics.getWidth() / 2f - 60;
+                    float recordY = timeY + 40;
+                    font.draw(batch, recordText, recordX, recordY);
+                    font.setColor(Color.WHITE);
+                }
+            }
         }
 
         batch.end();
@@ -534,10 +582,17 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
     private void renderUI() { // Draw HUD text with the UI camera
 
+        // Show time display
+        if (timeManager != null && timeManager.isRunning()) {
+            font.setColor(Color.CYAN);
+            String timeText = "Time: " + timeManager.getFormattedTime();
+            font.draw(batch, timeText, 10, Gdx.graphics.getHeight() - 30);
+        }
+
         // Show hit/dead status
         if (player.getCurrentState() == Player.PlayerState.HIT) {
             font.setColor(Color.RED);
-            font.draw(batch, "HIT! -20 HP", 10, Gdx.graphics.getHeight() - 180);
+            font.draw(batch, "HIT! -20 HP", 10, Gdx.graphics.getHeight() - 60);
             font.setColor(Color.WHITE);
         } else if (player.getCurrentState() == Player.PlayerState.DEAD) {
             isGameOver = true;
@@ -716,7 +771,30 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
 
         // If no living enemies, player wins
         if (livingEnemies == 0) {
+            System.out.println("VICTORY CONDITION MET! All enemies defeated.");
             isVictory = true;
+            // Stop time tracking and save to leaderboard
+            timeManager.stopLevel();
+            float levelTime = timeManager.getLevelTime();
+
+            // Debug: Print time values
+            System.out.println("Victory! Level time: " + levelTime + " seconds");
+            System.out.println("Formatted time: " + timeManager.getFormattedLevelTime());
+            System.out.println("Saving to leaderboard for map: " + selectedMapFile);
+
+            if (leaderboardManager != null) {
+                // Debug: Check file accessibility before saving
+                leaderboardManager.isLeaderboardFileAccessible();
+
+                leaderboardManager.addTime(selectedMapFile, levelTime);
+                System.out.println("Leaderboard save completed!");
+
+                // Debug: Print current leaderboard status after saving
+                leaderboardManager.printLeaderboardStatus();
+            } else {
+                System.err.println("ERROR: leaderboardManager is null!");
+            }
+
             if (victoryTable != null) {
                 victoryTable.setVisible(true);
             }
