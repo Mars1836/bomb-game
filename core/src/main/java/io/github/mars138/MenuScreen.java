@@ -220,8 +220,8 @@ public class MenuScreen implements Screen {
         // Create the button
         btnAudioToggle = new ImageButton(audioStyle);
 
-        // Position the button (top-left)
-        btnAudioToggle.setPosition(20, Gdx.graphics.getHeight() - 100);
+        // Position the button (top-left, positioned lower to avoid conflicts)
+        btnAudioToggle.setPosition(20, Gdx.graphics.getHeight() - 180);
         btnAudioToggle.setSize(80, 80);
 
         // Add click listener

@@ -30,6 +30,7 @@ import java.util.ArrayList;
 public class GameScreen implements Screen { // Main gameplay screen controlling update/render order
     private SpriteBatch batch;
     private BitmapFont font;
+    private BitmapFont titleFont;
     private Player player;
     private TileMap tileMap;
     private ArrayList<EnemyCucumber> cucumbers = new ArrayList<>();
@@ -68,6 +69,10 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
     private TimeManager timeManager;
     private LeaderboardManager leaderboardManager;
 
+    // Victory screen labels
+    private com.badlogic.gdx.scenes.scene2d.ui.Label timeLabel;
+    private com.badlogic.gdx.scenes.scene2d.ui.Label recordLabel;
+
     public GameScreen() {
         this("map/map_big_1.tmx"); // Default map
     }
@@ -85,6 +90,11 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         font.setColor(Color.WHITE);
         font.getData().setScale(1.2f);
 
+        // Create title font for victory screen
+        titleFont = new BitmapFont();
+        titleFont.setColor(Color.GOLD);
+        titleFont.getData().setScale(2.0f);
+
         // Cameras: world camera follows player, UI camera stays fixed
         camera = new OrthographicCamera();
         worldViewport = new ScreenViewport(camera);
@@ -94,12 +104,18 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         uiStage = new Stage(uiViewport);
         uiSkin = new Skin();
         uiSkin.add("default-font", font);
+
+        // Add LabelStyle to skin
+        com.badlogic.gdx.scenes.scene2d.ui.Label.LabelStyle labelStyle = new com.badlogic.gdx.scenes.scene2d.ui.Label.LabelStyle();
+        labelStyle.font = font;
+        uiSkin.add("default", labelStyle);
+
         com.badlogic.gdx.scenes.scene2d.ui.TextButton.TextButtonStyle baseStyle = new com.badlogic.gdx.scenes.scene2d.ui.TextButton.TextButtonStyle();
         baseStyle.font = font;
         baseStyle.fontColor = Color.WHITE;
         baseStyle.overFontColor = Color.CYAN;
         baseStyle.downFontColor = Color.YELLOW;
-        uiSkin.add("default", baseStyle);
+        uiSkin.add("button", baseStyle);
 
         // Per-button circular styles
         Drawable upBg = makeCircleDrawable(mobileBtnSize, new Color(0.15f, 0.35f, 0.8f, 0.85f));
@@ -150,10 +166,10 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         pauseBtnTable.add(btnPause).width(mobileBtnSize * 0.6f).height(mobileBtnSize * 0.6f);
         uiStage.addActor(pauseBtnTable);
 
-        // Audio toggle button (top-left)
+        // Audio toggle button (top-left, positioned lower to avoid time display)
         com.badlogic.gdx.scenes.scene2d.ui.Table audioBtnTable = new com.badlogic.gdx.scenes.scene2d.ui.Table();
         audioBtnTable.setFillParent(true);
-        audioBtnTable.top().left().pad(10);
+        audioBtnTable.top().left().pad(10, 10, 0, 0).padTop(100); // Move down 100px from top
         audioBtnTable.add(btnAudioToggle).width(80).height(80);
         uiStage.addActor(audioBtnTable);
 
@@ -268,20 +284,39 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
             }
         });
 
-        // Build Victory overlay (hidden by default)
+        // Build Victory overlay (hidden by default) with better layout
         victoryTable = new com.badlogic.gdx.scenes.scene2d.ui.Table();
         victoryTable.setFillParent(true);
         victoryTable.setVisible(false);
         uiStage.addActor(victoryTable);
 
+        // Create labels for time and record display
+        timeLabel = new com.badlogic.gdx.scenes.scene2d.ui.Label("", uiSkin);
+        timeLabel.setStyle(new com.badlogic.gdx.scenes.scene2d.ui.Label.LabelStyle(font, Color.YELLOW));
+
+        recordLabel = new com.badlogic.gdx.scenes.scene2d.ui.Label("", uiSkin);
+        recordLabel.setStyle(new com.badlogic.gdx.scenes.scene2d.ui.Label.LabelStyle(font, Color.GOLD));
+
         com.badlogic.gdx.scenes.scene2d.ui.TextButton btnNextMap = new com.badlogic.gdx.scenes.scene2d.ui.TextButton("Next Map", roundStyle);
         com.badlogic.gdx.scenes.scene2d.ui.TextButton btnVictoryLeaderboard = new com.badlogic.gdx.scenes.scene2d.ui.TextButton("Leaderboard", roundStyle);
         com.badlogic.gdx.scenes.scene2d.ui.TextButton btnVictoryMenu = new com.badlogic.gdx.scenes.scene2d.ui.TextButton("Menu", roundStyle);
 
+        // Better layout: Title at top, time info in middle, buttons at bottom
         victoryTable.center();
-        victoryTable.add(btnNextMap).width(mobileBtnSize * 1.8f).height(mobileBtnSize * 0.9f).pad(12); victoryTable.row();
-        victoryTable.add(btnVictoryLeaderboard).width(mobileBtnSize * 1.8f).height(mobileBtnSize * 0.9f).pad(12); victoryTable.row();
-        victoryTable.add(btnVictoryMenu).width(mobileBtnSize * 1.8f).height(mobileBtnSize * 0.9f).pad(12);
+
+        // Victory title
+        com.badlogic.gdx.scenes.scene2d.ui.Label victoryTitle = new com.badlogic.gdx.scenes.scene2d.ui.Label("VICTORY!", uiSkin);
+        victoryTitle.setStyle(new com.badlogic.gdx.scenes.scene2d.ui.Label.LabelStyle(titleFont, Color.GOLD));
+        victoryTable.add(victoryTitle).padBottom(20).row();
+
+        // Time and record info (centered)
+        victoryTable.add(timeLabel).padBottom(10).row();
+        victoryTable.add(recordLabel).padBottom(30).row();
+
+        // Buttons (spaced out better)
+        victoryTable.add(btnNextMap).width(mobileBtnSize * 1.8f).height(mobileBtnSize * 0.9f).pad(8).row();
+        victoryTable.add(btnVictoryLeaderboard).width(mobileBtnSize * 1.8f).height(mobileBtnSize * 0.9f).pad(8).row();
+        victoryTable.add(btnVictoryMenu).width(mobileBtnSize * 1.8f).height(mobileBtnSize * 0.9f).pad(8);
 
         btnNextMap.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
             @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
@@ -534,23 +569,17 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         if (isVictory && victoryTable != null) {
             victoryTable.setVisible(true);
 
-            // Display completion time on victory screen
+            // Update labels with completion time and record info
             if (timeManager != null && !timeManager.isRunning()) {
-                font.setColor(Color.YELLOW);
                 String timeText = "Completion Time: " + timeManager.getFormattedLevelTime();
-                float timeX = Gdx.graphics.getWidth() / 2f - 120;
-                float timeY = Gdx.graphics.getHeight() / 2f + 100;
-                font.draw(batch, timeText, timeX, timeY);
-                font.setColor(Color.WHITE);
+                timeLabel.setText(timeText);
 
                 // Check if it's a new record
                 if (leaderboardManager != null && leaderboardManager.isNewRecord(selectedMapFile, timeManager.getLevelTime())) {
-                    font.setColor(Color.GOLD);
-                    String recordText = "NEW RECORD!";
-                    float recordX = Gdx.graphics.getWidth() / 2f - 60;
-                    float recordY = timeY + 40;
-                    font.draw(batch, recordText, recordX, recordY);
-                    font.setColor(Color.WHITE);
+                    recordLabel.setText("NEW RECORD!");
+                    recordLabel.setVisible(true);
+                } else {
+                    recordLabel.setVisible(false);
                 }
             }
         }
@@ -728,6 +757,7 @@ public class GameScreen implements Screen { // Main gameplay screen controlling 
         }
         batch.dispose();
         font.dispose();
+        if (titleFont != null) titleFont.dispose();
         if (tileMap != null) {
             tileMap.dispose();
         }
